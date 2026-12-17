@@ -1,1 +1,11 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+  # Flutter >=3.47 deprecates package:flutter/material.dart in favour of
+  # material_ui, but CI is pinned to Flutter 3.24.5 where material_ui does
+  # not exist. Keep material.dart until CI and the app migrate together.
+  errors:
+    deprecated_member_use: ignore
 include: package:flutter_lints/flutter.yaml

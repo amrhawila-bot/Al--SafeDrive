@@ -1,0 +1,9 @@
+*.iml
+.gradle/
+build/
+.dart_tool/
+.packages
+pubspec.lock
+__pycache__/
+.venv/
+*.db

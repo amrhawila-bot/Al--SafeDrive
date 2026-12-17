@@ -7,3 +7,9 @@ Phase 5: near-miss event logging from real motion signals only.
 Phase 6: optional backend/dashboard with explicit consent.
 Later: ML only after consented, labeled data + held-out test set.
 MVP priority: passenger car, smartphone camera, optional Samsung watch.
+
+Phase 2/4 status (2026-12-17): Kotlin Health Connect manager +
+Swift HealthKit manager + Dart platform-channel bridge + sensor
+status UI wiring + denied/stale/missing tests written. Platform
+folders, manifest/entitlement wiring, and device runs still pending
+Flutter SDK (Android) and Mac/Xcode (iOS): NOT RUN.

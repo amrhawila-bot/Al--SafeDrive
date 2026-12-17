@@ -1,7 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safedrive_ai/data/health_bridge.dart';
+import 'package:safedrive_ai/domain/platform_support.dart';
 import 'package:safedrive_ai/domain/sensor_event.dart';
+
+// These tests mock the Android/iOS native bridge, so they must inject
+// android support explicitly. Without it the bridge uses the host
+// platform (windows/linux on desktop test runners) and correctly
+// guards to unavailable/unknown without touching the mock channel.
+const _android = PlatformSupport(AppPlatform.android);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -13,7 +20,7 @@ void main() {
 
   test('missing native bridge -> unavailable, empty reads, no fabrication',
       () async {
-    final bridge = HealthBridge(channel);
+    final bridge = HealthBridge(channel, _android);
     final status = await bridge.status();
     expect(status.availability, HealthAvailability.unavailable);
     expect(await bridge.readLatest(), isEmpty);
@@ -33,7 +40,7 @@ void main() {
         _ => null,
       };
     });
-    final bridge = HealthBridge(channel);
+    final bridge = HealthBridge(channel, _android);
     expect((await bridge.status()).permission, HealthPermission.denied);
     expect(await bridge.requestPermissions(), HealthPermission.denied);
     expect(await bridge.readLatest(), isEmpty);
@@ -66,7 +73,7 @@ void main() {
       }
       return null;
     });
-    final readings = await HealthBridge(channel).readLatest();
+    final readings = await HealthBridge(channel, _android).readLatest();
     expect(readings, hasLength(1));
     expect(readings.single.type, 'heart_rate');
   });

@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
+import '../domain/platform_support.dart';
 import '../domain/sensor_event.dart';
+import 'platform_info.dart';
 
 /// Normalized wearable reading from Health Connect (Android) or
 /// HealthKit (iOS). Values are contextual evidence only, never a
@@ -73,9 +75,21 @@ class HealthStatus {
 class HealthBridge {
   static const MethodChannel _channel = MethodChannel('safedrive/health');
   final MethodChannel _ch;
-  HealthBridge([MethodChannel? channel]) : _ch = channel ?? _channel;
+  final PlatformSupport support;
+  HealthBridge([MethodChannel? channel, PlatformSupport? support])
+      : _ch = channel ?? _channel,
+        support = support ?? currentPlatformSupport();
+
+  /// Desktop/web guard: no Health Connect/HealthKit exists there.
+  /// Report unavailable honestly; never fabricate readings.
+  bool get _guarded => !support.healthBridgeSupported;
 
   Future<HealthStatus> status() async {
+    if (_guarded) {
+      return HealthStatus(HealthAvailability.unavailable,
+          HealthPermission.unknown, support.platformName,
+          support.healthUnavailableReason);
+    }
     try {
       final m = await _ch.invokeMapMethod<String, dynamic>('status');
       if (m == null) {
@@ -113,6 +127,7 @@ class HealthBridge {
   /// 'granted' (sheet completed) even if user denied individual types,
   /// in which case reads simply return no samples.
   Future<HealthPermission> requestPermissions() async {
+    if (_guarded) return HealthPermission.unknown;
     try {
       final r = await _ch.invokeMethod<String>('requestPermissions');
       return switch (r) {
@@ -130,6 +145,7 @@ class HealthBridge {
   /// Reads latest readings within [hours]. Empty list means missing,
   /// denied, or unsupported data — never fabricated values.
   Future<List<HealthReading>> readLatest({int hours = 24}) async {
+    if (_guarded) return const [];
     try {
       final raw = await _ch.invokeListMethod<dynamic>(
           'readLatest', {'hours': hours});

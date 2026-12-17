@@ -23,7 +23,8 @@ class _CameraScreenState extends State<CameraScreen> {
     final perm = await Permission.camera.request();
     if (!perm.isGranted) {
       setState(() => _status = 'Camera permission denied. '
-          'Monitoring unavailable; other features still work.');
+          'Monitoring unavailable; other features still work. '
+          'On Windows check Settings > Privacy & security > Camera.');
       return;
     }
     try {
@@ -56,7 +57,16 @@ class _CameraScreenState extends State<CameraScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Camera preview')),
       body: c != null && c.value.isInitialized
-          ? CameraPreview(c)
+          // Desktop webcam: centered, capped width, keep aspect ratio.
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: AspectRatio(
+                  aspectRatio: c.value.aspectRatio,
+                  child: CameraPreview(c),
+                ),
+              ),
+            )
           : Center(child: Padding(
               padding: const EdgeInsets.all(24), child: Text(_status))),
     );

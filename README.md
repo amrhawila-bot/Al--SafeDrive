@@ -23,6 +23,11 @@ flutter run
 Flutter SDK is required; it was not present on the build machine, so
 analyze/test/device run are **NOT VERIFIED** yet. See docs/SETUP.md.
 
+## Platforms
+Android (Health Connect), iOS (HealthKit), and Windows desktop
+(camera-first; wearable health data unavailable there by design,
+never fabricated). See apps/mobile/windows/README.md.
+
 ## Principles
 Camera works without a watch. Wearable data is context only, never a
 medical diagnosis and never a sole safety trigger. No video upload by

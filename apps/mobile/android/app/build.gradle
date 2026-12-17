@@ -7,7 +7,10 @@ plugins {
 
 android {
     namespace = "com.safedrive.safedrive_ai"
-    compileSdk = flutter.compileSdkVersion
+    // health-connect alpha12 and flutter_plugin_android_lifecycle AARs
+    // require compileSdk >= 35; flutter.compileSdkVersion is 34 on the
+    // CI-pinned Flutter 3.24.5, so pin 35 explicitly (targetSdk unchanged).
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

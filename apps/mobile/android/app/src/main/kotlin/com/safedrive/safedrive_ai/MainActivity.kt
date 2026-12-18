@@ -67,7 +67,9 @@ class MainActivity : FlutterActivity() {
                     "openHealthSettings" -> {
                         val intents = mutableListOf<Intent>()
                         if (Build.VERSION.SDK_INT >= 34) {
-                            intents += Intent(Settings.ACTION_HEALTH_CONNECT_SETTINGS)
+                            // String literal avoids compile/lint API-level issues
+                            // on older compileSdk while keeping the same action.
+                            intents += Intent("android.settings.HEALTH_CONNECT_SETTINGS")
                         }
                         intents += Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
                         intents += Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

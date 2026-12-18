@@ -1,5 +1,5 @@
 name: safedrive_ai
-description: SafeDrive AI Phase 1 prototype (advisory only).
+description: SafeDrive AI — Arabic-first advisory driver safety prototype.
 publish_to: "none"
 version: 0.1.0+1
 environment:
@@ -7,8 +7,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   camera: ^0.11.0+2
   permission_handler: ^11.3.1
+  google_mlkit_face_detection: ^0.10.0
   sqflite: ^2.4.1
   path: ^1.9.0
 dev_dependencies:

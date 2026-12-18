@@ -1,7 +1,14 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-/// Local-first SQLite schema. Derived events only; no video stored.
+class TripRecord {
+  final int id; final DateTime startedAt; final DateTime? endedAt;
+  final String vehicleType;
+  const TripRecord(this.id, this.startedAt, this.endedAt, this.vehicleType);
+}
+
+/// Local-first SQLite. Derived events only; no video stored.
+/// Consent, trips and reports persist across restarts.
 class LocalStore {
   Database? _db;
   Future<Database> open() async {
@@ -20,5 +27,38 @@ class LocalStore {
           'granted_at TEXT, scopes TEXT)');
     });
     return _db!;
+  }
+  Future<void> saveConsent(Set<String> scopes) async {
+    final db = await open(); await db.delete('consent');
+    await db.insert('consent', {
+      'granted_at': DateTime.now().toUtc().toIso8601String(),
+      'scopes': scopes.join(',')});
+  }
+  Future<Set<String>> loadConsent() async {
+    final db = await open();
+    final rows = await db.query('consent', limit: 1);
+    if (rows.isEmpty) return {};
+    final s = (rows.first['scopes'] as String?) ?? '';
+    return s.isEmpty ? {} : s.split(',').toSet();
+  }
+  Future<int> startTrip(String vehicleType) async {
+    final db = await open();
+    return db.insert('trips', {
+      'started_at': DateTime.now().toUtc().toIso8601String(),
+      'vehicle_type': vehicleType});
+  }
+  Future<void> endTrip(int id) async {
+    final db = await open();
+    await db.update('trips',
+        {'ended_at': DateTime.now().toUtc().toIso8601String()},
+        where: 'id = ?', whereArgs: [id]);
+  }
+  Future<List<TripRecord>> listTrips() async {
+    final db = await open();
+    final rows = await db.query('trips', orderBy: 'id DESC');
+    return rows.map((r) => TripRecord(r['id'] as int,
+      DateTime.parse(r['started_at'] as String),
+      r['ended_at'] == null ? null : DateTime.parse(r['ended_at'] as String),
+      (r['vehicle_type'] as String?) ?? '')).toList();
   }
 }

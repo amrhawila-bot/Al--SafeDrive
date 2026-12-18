@@ -1,0 +1,215 @@
+import 'dart:io' show Platform;
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:permission_handler/permission_handler.dart';
+import '../domain/drowsiness_monitor.dart';
+import '../ui/app_theme.dart';
+
+/// Live driver monitoring: front camera + on-device ML Kit face
+/// detection (Android/iOS). No frames leave the device, no video
+/// is recorded. Alerts are advisory only.
+class DriverMonitor extends StatefulWidget {
+  const DriverMonitor({super.key});
+  @override State<DriverMonitor> createState() => _DriverMonitorState();
+}
+
+class _DriverMonitorState extends State<DriverMonitor> {
+  CameraController? _cam;
+  CameraDescription? _desc;
+  FaceDetector? _detector;
+  final _monitor = DrowsinessMonitor();
+  bool _busy = false;
+  String _status = 'بنجهّز كاميرا المراقبة…';
+  MonitorAlert _alert = MonitorAlert.none;
+  DateTime? _lastBeep;
+
+  bool get _supported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  @override void initState() { super.initState(); _init(); }
+
+  Future<void> _init() async {
+    if (!_supported) {
+      setState(() => _status =
+          'مراقبة الوجه متاحة على أندرويد وآيفون بس، '
+          'ومش متاحة على المنصة دي.');
+      return;
+    }
+    final perm = await Permission.camera.request();
+    if (!mounted) return;
+    if (!perm.isGranted) {
+      setState(() => _status =
+          'إذن الكاميرا مرفوض، فمراقبة النعاس مش شغالة. '
+          'فعّل الإذن من إعدادات الجهاز.');
+      return;
+    }
+    try {
+      final cameras = await availableCameras();
+      _desc = cameras.firstWhere(
+          (c) => c.lensDirection == CameraLensDirection.front,
+          orElse: () => cameras.first);
+      _cam = CameraController(_desc!, ResolutionPreset.medium,
+          enableAudio: false,
+          imageFormatGroup: Platform.isAndroid
+              ? ImageFormatGroup.nv21 : ImageFormatGroup.bgra8888);
+      await _cam!.initialize();
+      _detector = FaceDetector(options: FaceDetectorOptions(
+        enableClassification: true,
+        enableLandmarks: true,
+        performanceMode: FaceDetectorMode.fast,
+        minFaceSize: 0.15,
+      ));
+      await _cam!.startImageStream(_onFrame);
+      if (mounted) {
+        setState(() => _status = 'المراقبة شغالة — خليك في الكادر');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _status = 'الكاميرا غير متاحة حاليًا.');
+      }
+    }
+  }
+
+  InputImage? _input(CameraImage image) {
+    final cam = _cam, desc = _desc;
+    if (cam == null || desc == null) return null;
+    final format = InputImageFormatValue.fromRawValue(image.format.raw);
+    if (format == null) return null;
+    if (Platform.isAndroid && format != InputImageFormat.nv21) return null;
+    if (Platform.isIOS && format != InputImageFormat.bgra8888) return null;
+    if (image.planes.length != 1) return null;
+    InputImageRotation? rotation;
+    if (Platform.isIOS) {
+      rotation = InputImageRotationValue.fromRawValue(desc.sensorOrientation);
+    } else {
+      const orientations = {
+        DeviceOrientation.portraitUp: 0,
+        DeviceOrientation.landscapeLeft: 90,
+        DeviceOrientation.portraitDown: 180,
+        DeviceOrientation.landscapeRight: 270,
+      };
+      final comp = orientations[cam.value.deviceOrientation];
+      if (comp == null) return null;
+      final deg = desc.lensDirection == CameraLensDirection.front
+          ? (desc.sensorOrientation + comp) % 360
+          : (desc.sensorOrientation - comp + 360) % 360;
+      rotation = InputImageRotationValue.fromRawValue(deg);
+    }
+    if (rotation == null) return null;
+    return InputImage.fromBytes(
+      bytes: image.planes.first.bytes,
+      metadata: InputImageMetadata(
+        size: Size(image.width.toDouble(), image.height.toDouble()),
+        rotation: rotation,
+        format: format,
+        bytesPerRow: image.planes.first.bytesPerRow,
+      ),
+    );
+  }
+
+  Future<void> _onFrame(CameraImage image) async {
+    if (_busy || _detector == null) return;
+    final input = _input(image);
+    if (input == null) return;
+    _busy = true;
+    try {
+      final faces = await _detector!.processImage(input);
+      double? eyeOpen;
+      double? headX, headY;
+      if (faces.isNotEmpty) {
+        final f = faces.first;
+        final l = f.leftEyeOpenProbability;
+        final r = f.rightEyeOpenProbability;
+        if (l != null && r != null) eyeOpen = (l + r) / 2;
+        headX = f.headEulerAngleX;
+        headY = f.headEulerAngleY;
+      }
+      final alert = _monitor.add(
+        now: DateTime.now(),
+        faceFound: faces.isNotEmpty,
+        eyeOpen: eyeOpen, headX: headX, headY: headY,
+      );
+      if (!mounted) return;
+      if (alert != _alert) setState(() => _alert = alert);
+      if (alert != MonitorAlert.none) _warn();
+    } catch (_) {
+      // A single bad frame must never crash the trip.
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _warn() {
+    final now = DateTime.now();
+    if (_lastBeep != null &&
+        now.difference(_lastBeep!) < const Duration(seconds: 2)) return;
+    _lastBeep = now;
+    SystemSound.play(SystemSoundType.alert);
+    HapticFeedback.heavyImpact();
+  }
+
+  String get _alertText => switch (_alert) {
+        MonitorAlert.eyesClosed => 'اصحى! عينيك مقفولة — اقف في مكان آمن',
+        MonitorAlert.headDown => 'انتبه! راسك نازلة — ركّز في الطريق',
+        MonitorAlert.headTurned => 'انتبه! بص قدامك على الطريق',
+        MonitorAlert.noFace => 'مش شايفين وجهك — عدّل الكاميرا',
+        MonitorAlert.none => _status,
+      };
+
+  @override void dispose() {
+    _cam?.stopImageStream().catchError((_) {});
+    _cam?.dispose();
+    _detector?.close();
+    super.dispose();
+  }
+
+  @override Widget build(BuildContext context) {
+    final cam = _cam;
+    final ready = cam != null && cam.value.isInitialized;
+    final danger = _alert == MonitorAlert.eyesClosed ||
+        _alert == MonitorAlert.headDown;
+    return Column(children: [
+      Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          color: SdColors.surface,
+          border: Border.all(
+              color: danger ? SdColors.danger : SdColors.teal,
+              width: danger ? 3 : 1.5),
+        ),
+        child: ready
+            ? AspectRatio(aspectRatio: cam.value.aspectRatio,
+                child: CameraPreview(cam))
+            : Padding(padding: const EdgeInsets.all(28),
+                child: Text(_status, textAlign: TextAlign.center)),
+      ),
+      const SizedBox(height: 12),
+      AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          color: danger
+              ? SdColors.danger.withOpacity(.22)
+              : SdColors.surface.withOpacity(.85),
+          border: Border.all(
+              color: danger ? SdColors.danger : Colors.white24),
+        ),
+        child: Row(children: [
+          Icon(danger ? Icons.warning_amber_rounded
+              : Icons.visibility_rounded,
+              color: danger ? SdColors.danger : SdColors.teal, size: 30),
+          const SizedBox(width: 12),
+          Expanded(child: Text(_alertText,
+              style: TextStyle(fontSize: danger ? 19 : 15,
+                  fontWeight: FontWeight.w900,
+                  color: danger ? Colors.white : SdColors.text))),
+        ]),
+      ),
+    ]);
+  }
+}

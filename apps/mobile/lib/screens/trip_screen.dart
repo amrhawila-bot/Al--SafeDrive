@@ -83,6 +83,10 @@ class _TripScreenState extends State<TripScreen> {
               const Icon(Icons.circle, size: 12, color: Color(0xFF34D399)),
           ]),
         ]))),
+      if (_running) ...[
+        const SizedBox(height: 18),
+        const DriverMonitor(),
+      ],
       const SizedBox(height: 18),
       Text('نوع المركبة', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 10),
@@ -127,10 +131,6 @@ class _TripScreenState extends State<TripScreen> {
                   backgroundColor: SdColors.surface2),
           ]),
         ]))),
-      if (_running) ...[
-        const SizedBox(height: 18),
-        const DriverMonitor(),
-      ],
       const SizedBox(height: 22),
       FilledButton.icon(
         onPressed: _busy ? null : _toggle,

@@ -142,6 +142,12 @@ class HealthBridge {
     }
   }
 
+  Future<bool> openHealthSettings() async {
+    if (_guarded) return false;
+    try { return await _ch.invokeMethod<bool>('openHealthSettings') ?? false; }
+    catch (_) { return false; }
+  }
+
   /// Reads latest readings within [hours]. Empty list means missing,
   /// denied, or unsupported data — never fabricated values.
   Future<List<HealthReading>> readLatest({int hours = 24}) async {

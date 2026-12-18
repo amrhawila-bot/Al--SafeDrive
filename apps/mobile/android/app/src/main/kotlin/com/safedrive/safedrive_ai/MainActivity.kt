@@ -1,8 +1,12 @@
 package com.safedrive.safedrive_ai
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.health.connect.client.PermissionController
 import com.safedrive.ai.HealthConnectManager
-import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
@@ -10,9 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// FlutterFragmentActivity (FragmentActivity -> ComponentActivity) provides
-// registerForActivityResult used below; plain FlutterActivity does not.
-class MainActivity : FlutterFragmentActivity() {
+class MainActivity : FlutterActivity() {
     private val healthManager by lazy { HealthConnectManager(applicationContext) }
     private var pendingPermissionResult: MethodChannel.Result? = null
 
@@ -61,6 +63,21 @@ class MainActivity : FlutterFragmentActivity() {
                             }
                             result.success(readings)
                         }
+                    }
+                    "openHealthSettings" -> {
+                        val intents = mutableListOf<Intent>()
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            intents += Intent(Settings.ACTION_HEALTH_CONNECT_SETTINGS)
+                        }
+                        intents += Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
+                        intents += Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName"))
+                        var opened = false
+                        for (intent in intents) {
+                            try { startActivity(intent); opened = true; break }
+                            catch (_: Exception) { }
+                        }
+                        result.success(opened)
                     }
                     else -> result.notImplemented()
                 }

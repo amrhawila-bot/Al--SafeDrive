@@ -52,9 +52,8 @@ class HealthConnectManager(private val context: Context) {
     suspend fun permissionState(): String {
         val granted = grantedPermissions()
         return when {
-            granted.containsAll(READ_PERMISSIONS) -> "granted"
-            granted.isEmpty() -> "not_requested"
-            else -> "denied" // partial grant treated as denied for missing types
+            granted.isNotEmpty() -> "granted" // partial grant: read granted types only
+            else -> "not_requested"
         }
     }
 

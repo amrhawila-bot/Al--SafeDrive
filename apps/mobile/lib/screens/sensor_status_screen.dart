@@ -33,6 +33,12 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
     await _refresh();
   }
 
+  Future<void> _connectWatch() async {
+    await _bridge.requestPermissions();
+    await _refresh();
+    if (_readings.isEmpty) await _bridge.openHealthSettings();
+  }
+
   String _statusText(HealthStatus s) {
     final avail = switch (s.availability) {
       HealthAvailability.available => 'متاحة',
@@ -95,6 +101,21 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
                     : TextButton(onPressed: _request,
                         child: const Text('اطلب الإذن')),
               )),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _connectWatch,
+                icon: const Icon(Icons.watch_rounded),
+                label: Text(_readings.isNotEmpty
+                    ? 'الساعة متصلة ✓ — تحديث القراءات'
+                    : 'ربط الساعة'),
+              ),
+              const SizedBox(height: 12),
+              const SdCard(child: Text(
+                'ربط ساعة سامسونج: ١) افتح Samsung Health على الموبايل وتأكد إن الساعة متزامنة. '
+                '٢) Samsung Health ← الإعدادات ← Health Connect ← فعّل المزامنة واسمح بكل الأنواع. '
+                '٣) ارجع هنا واضغط «اطلب الإذن» واسمح لـ SafeDrive AI. '
+                '٤) لو لسه مفيش قراءات: الإعدادات ← التطبيقات ← Health Connect ← أذونات التطبيقات، '
+                'وتأكد إن Samsung Health بيكتب وSafeDrive بيقرأ. الساعة نفسها ما بتتوصلش بالتطبيق مباشرة؛ البيانات بتيجي عن طريق Health Connect.')),
               const SizedBox(height: 18),
               Text('أحدث القراءات',
                   style: Theme.of(context).textTheme.titleMedium),

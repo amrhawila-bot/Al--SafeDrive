@@ -25,6 +25,8 @@ class _DriverMonitorState extends State<DriverMonitor> {
   String _status = 'بنجهّز كاميرا المراقبة…';
   MonitorAlert _alert = MonitorAlert.none;
   DateTime? _lastBeep;
+  String _diag = 'لسه ما وصلتش إطارات من الكاميرا';
+  int _frames = 0;
 
   bool get _supported =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
@@ -60,7 +62,7 @@ class _DriverMonitorState extends State<DriverMonitor> {
         enableClassification: true,
         enableLandmarks: true,
         performanceMode: FaceDetectorMode.fast,
-        minFaceSize: 0.15,
+        minFaceSize: 0.10,
       ));
       await _cam!.startImageStream(_onFrame);
       if (mounted) {
@@ -113,7 +115,7 @@ class _DriverMonitorState extends State<DriverMonitor> {
   Future<void> _onFrame(CameraImage image) async {
     if (_busy || _detector == null) return;
     final input = _input(image);
-    if (input == null) return;
+    if (input == null) { if(mounted && _frames++ % 30 == 0) setState(()=>_diag='تشخيص: صيغة إطار الكاميرا غير مدعومة (${image.format.group}) — جرّب إعادة بدء الرحلة'); return; }
     _busy = true;
     try {
       final faces = await _detector!.processImage(input);
@@ -123,7 +125,8 @@ class _DriverMonitorState extends State<DriverMonitor> {
         final f = faces.first;
         final l = f.leftEyeOpenProbability;
         final r = f.rightEyeOpenProbability;
-        if (l != null && r != null) eyeOpen = (l + r) / 2;
+        final eyes = [l, r].whereType<double>().toList();
+        if (eyes.isNotEmpty) eyeOpen = eyes.reduce((a,b)=>a<b?a:b);
         headX = f.headEulerAngleX;
         headY = f.headEulerAngleY;
       }
@@ -133,10 +136,16 @@ class _DriverMonitorState extends State<DriverMonitor> {
         eyeOpen: eyeOpen, headX: headX, headY: headY,
       );
       if (!mounted) return;
-      if (alert != _alert) { setState(() => _alert = alert); }
+      _frames++;
+      final diag = faces.isEmpty
+          ? 'تشخيص: الكاميرا شغالة ($_frames إطار) لكن مفيش وجه مكتشف — قرّب وجهك وخلّي الإضاءة قدامك'
+          : 'تشخيص: وجه مكتشف ✓ · احتمال العين مفتوحة: ${eyeOpen == null ? 'غير متاح من الكاميرا' : '${(eyeOpen*100).round()}%'} · إطارات: $_frames';
+      if (alert != _alert || _frames % 15 == 0) {
+        setState(() { _alert = alert; _diag = diag; });
+      }
       if (alert != MonitorAlert.none) _warn();
-    } catch (_) {
-      // A single bad frame must never crash the trip.
+    } catch (e) {
+      if (mounted && _frames % 30 == 0) setState(()=>_diag='تشخيص: خطأ معالجة إطار: $e');
     } finally {
       _busy = false;
     }
@@ -210,6 +219,8 @@ class _DriverMonitorState extends State<DriverMonitor> {
                   color: danger ? Colors.white : SdColors.text))),
         ]),
       ),
+      const SizedBox(height: 8),
+      Text(_diag, textAlign: TextAlign.center, style: const TextStyle(color: SdColors.muted, fontSize: 12)),
     ]);
   }
 }

@@ -1,0 +1,64 @@
+import 'dart:convert';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../domain/radar.dart';
+
+/// Android foreground service for an active trip. It keeps a visible
+/// notification and (when cameras are supplied) checks location
+/// against cached speed cameras in the background.
+///
+/// Honest platform limit: Android restricts background camera use and
+/// Flutter's camera/ML Kit stream is tied to the visible activity, so
+/// face monitoring is NOT guaranteed with the screen off or the app
+/// minimized. Radar/location alerts are the background-capable part.
+class TripService {
+  static const _channel = MethodChannel('safedrive/trip_service');
+  static const _alertChannel = MethodChannel('safedrive/alert');
+
+  static bool get _android => !kIsWeb && Platform.isAndroid;
+
+  static Future<bool> start({List<SpeedCamera> cameras = const []}) async {
+    if (!_android) return false;
+    await Permission.notification.request();
+    try {
+      return await _channel.invokeMethod<bool>('start', {
+            'camerasJson': jsonEncode(cameras.map((c) => c.toJson()).toList()),
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> updateCameras(List<SpeedCamera> cameras) async {
+    if (!_android) return;
+    try {
+      await _channel.invokeMethod('updateCameras', {
+        'camerasJson': jsonEncode(cameras.map((c) => c.toJson()).toList()),
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> stop() async {
+    if (!_android) return;
+    try {
+      await _channel.invokeMethod('stop');
+    } catch (_) {}
+  }
+
+  /// Loud native beep on the alarm stream (Android); falls back to
+  /// the platform alert sound elsewhere.
+  static Future<void> beep() async {
+    if (_android) {
+      try {
+        await _alertChannel.invokeMethod('beep');
+        return;
+      } catch (_) {}
+    }
+    await SystemSound.play(SystemSoundType.alert);
+  }
+}

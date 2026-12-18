@@ -45,6 +45,19 @@ class HealthConnectManager(private val context: Context) {
         if (availability() == "available") HealthConnectClient.getOrCreate(context)
         else null
 
+    /** Actual recording device from record metadata, when the
+     *  writing app supplied it. Nulls stay null — never invented. */
+    private fun deviceFields(
+        rec: androidx.health.connect.client.records.Record
+    ): Map<String, Any?> {
+        val device = rec.metadata.device
+        return mapOf(
+            "deviceManufacturer" to device?.manufacturer,
+            "deviceModel" to device?.model,
+            "deviceType" to device?.type,
+        )
+    }
+
     suspend fun grantedPermissions(): Set<String> =
         clientOrNull()?.permissionController?.getGrantedPermissions() ?: emptySet()
 
@@ -96,7 +109,7 @@ class HealthConnectManager(private val context: Context) {
                     "unit" to "bpm", "timestampMs" to s.time.toEpochMilli(),
                     "source" to "health_connect",
                     "origin" to rec.metadata.dataOrigin.packageName,
-                )
+                ) + deviceFields(rec)
             }
         }
         latest(StepsRecord::class,
@@ -106,7 +119,7 @@ class HealthConnectManager(private val context: Context) {
                 "unit" to "count", "timestampMs" to rec.endTime.toEpochMilli(),
                 "source" to "health_connect",
                 "origin" to rec.metadata.dataOrigin.packageName,
-            )
+            ) + deviceFields(rec)
         }
         latest(SleepSessionRecord::class,
             HealthPermission.getReadPermission(SleepSessionRecord::class)) { rec ->
@@ -116,7 +129,7 @@ class HealthConnectManager(private val context: Context) {
                 "unit" to "min", "timestampMs" to rec.endTime.toEpochMilli(),
                 "source" to "health_connect",
                 "origin" to rec.metadata.dataOrigin.packageName,
-            )
+            ) + deviceFields(rec)
         }
         latest(OxygenSaturationRecord::class,
             HealthPermission.getReadPermission(OxygenSaturationRecord::class)) { rec ->
@@ -125,7 +138,7 @@ class HealthConnectManager(private val context: Context) {
                 "unit" to "%", "timestampMs" to rec.time.toEpochMilli(),
                 "source" to "health_connect",
                 "origin" to rec.metadata.dataOrigin.packageName,
-            )
+            ) + deviceFields(rec)
         }
         latest(SkinTemperatureRecord::class,
             HealthPermission.getReadPermission(SkinTemperatureRecord::class)) { rec ->
@@ -138,7 +151,7 @@ class HealthConnectManager(private val context: Context) {
                 "unit" to "°C", "timestampMs" to rec.endTime.toEpochMilli(),
                 "source" to "health_connect",
                 "origin" to rec.metadata.dataOrigin.packageName,
-            )
+            ) + deviceFields(rec)
         }
         return out
     }

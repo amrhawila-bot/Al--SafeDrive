@@ -7,10 +7,7 @@ plugins {
 
 android {
     namespace = "com.safedrive.safedrive_ai"
-    // health-connect alpha12 and flutter_plugin_android_lifecycle AARs
-    // require compileSdk >= 35; flutter.compileSdkVersion is 34 on the
-    // CI-pinned Flutter 3.24.5, so pin 35 explicitly (targetSdk unchanged).
-    compileSdk = 35
+    compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -51,4 +48,5 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("androidx.health.connect:connect-client:1.1.0-alpha12")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.core:core-ktx:1.13.1")
 }

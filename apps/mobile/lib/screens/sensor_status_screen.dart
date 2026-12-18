@@ -7,7 +7,8 @@ import '../ui/app_theme.dart';
 /// Wearable readings are context only, never a diagnosis.
 class SensorStatusScreen extends StatefulWidget {
   const SensorStatusScreen({super.key});
-  @override State<SensorStatusScreen> createState() => _SensorStatusScreenState();
+  @override
+  State<SensorStatusScreen> createState() => _SensorStatusScreenState();
 }
 
 class _SensorStatusScreenState extends State<SensorStatusScreen> {
@@ -16,16 +17,24 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
   List<HealthReading> _readings = const [];
   bool _loading = true;
 
-  @override void initState() { super.initState(); _refresh(); }
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
 
   Future<void> _refresh() async {
     setState(() => _loading = true);
     final status = await _bridge.status();
     final readings = status.permission == HealthPermission.granted
-        ? await _bridge.readLatest()
+        ? await _bridge.readLatest(hours: 24 * 7)
         : const <HealthReading>[];
     if (!mounted) return;
-    setState(() { _status = status; _readings = readings; _loading = false; });
+    setState(() {
+      _status = status;
+      _readings = readings;
+      _loading = false;
+    });
   }
 
   Future<void> _request() async {
@@ -77,7 +86,8 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
         DataQuality.denied => 'مرفوضة',
       };
 
-  @override Widget build(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final now = DateTime.now().toUtc();
     final granted = _status?.permission == HealthPermission.granted;
     return SdScaffold(
@@ -85,67 +95,114 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(20), children: [
-              SdEntrance(child: _tile(
-                icon: Icons.videocam_rounded, color: SdColors.cyan,
-                title: 'الكاميرا',
-                subtitle: 'بتتفحص من شاشة معاينة الكاميرا، '
-                    'وبتشتغل من غير ساعة.')),
+              SdEntrance(
+                  child: _tile(
+                      icon: Icons.videocam_rounded,
+                      color: SdColors.cyan,
+                      title: 'الكاميرا',
+                      subtitle: 'بتتفحص من شاشة معاينة الكاميرا، '
+                          'وبتشتغل من غير ساعة.')),
               const SizedBox(height: 12),
-              SdEntrance(index: 1, child: _tile(
-                icon: Icons.watch_rounded, color: SdColors.amber,
-                title: 'بيانات الساعة الصحية',
-                subtitle: _status == null ? 'غير معروفة' : _statusText(_status!),
-                trailing: granted
-                    ? IconButton(icon: const Icon(Icons.refresh_rounded),
-                        onPressed: _refresh)
-                    : TextButton(onPressed: _request,
-                        child: const Text('اطلب الإذن')),
-              )),
+              SdEntrance(
+                  index: 1,
+                  child: _tile(
+                    icon: Icons.watch_rounded,
+                    color: SdColors.amber,
+                    title: 'بيانات الساعة الصحية',
+                    subtitle:
+                        _status == null ? 'غير معروفة' : _statusText(_status!),
+                    trailing: granted
+                        ? IconButton(
+                            icon: const Icon(Icons.refresh_rounded),
+                            onPressed: _refresh)
+                        : TextButton(
+                            onPressed: _request,
+                            child: const Text('اطلب الإذن')),
+                  )),
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: _connectWatch,
                 icon: const Icon(Icons.watch_rounded),
-                label: Text(_readings.isNotEmpty
-                    ? 'الساعة متصلة ✓ — تحديث القراءات'
+                label: Text(_readings.any((r) => r.looksLikeWatch)
+                    ? 'الساعة متصلة فعليًا ✓ — تحديث القراءات'
                     : 'ربط الساعة'),
               ),
               const SizedBox(height: 12),
-              const SdCard(child: Text(
-                'ربط ساعة سامسونج: ١) افتح Samsung Health على الموبايل وتأكد إن الساعة متزامنة. '
-                '٢) Samsung Health ← الإعدادات ← Health Connect ← فعّل المزامنة واسمح بكل الأنواع. '
-                '٣) ارجع هنا واضغط «اطلب الإذن» واسمح لـ SafeDrive AI. '
-                '٤) لو لسه مفيش قراءات: الإعدادات ← التطبيقات ← Health Connect ← أذونات التطبيقات، '
-                'وتأكد إن Samsung Health بيكتب وSafeDrive بيقرأ. الساعة نفسها ما بتتوصلش بالتطبيق مباشرة؛ البيانات بتيجي عن طريق Health Connect.')),
+              const SdCard(
+                  child: Text(
+                      'ربط ساعة سامسونج: ١) افتح Samsung Health على الموبايل وتأكد إن الساعة متزامنة. '
+                      '٢) Samsung Health ← الإعدادات ← Health Connect ← فعّل المزامنة واسمح بكل الأنواع. '
+                      '٣) ارجع هنا واضغط «اطلب الإذن» واسمح لـ SafeDrive AI. '
+                      '٤) لو لسه مفيش قراءات: الإعدادات ← التطبيقات ← Health Connect ← أذونات التطبيقات، '
+                      'وتأكد إن Samsung Health بيكتب وSafeDrive بيقرأ. الساعة نفسها ما بتتوصلش بالتطبيق مباشرة؛ البيانات بتيجي عن طريق Health Connect.')),
+              const SizedBox(height: 18),
+              SdCard(
+                  child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('مصادر البيانات اللي وصلت فعليًا',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  const SizedBox(height: 8),
+                  if (_readings.isEmpty)
+                    const Text(
+                        'لسه مفيش مصدر وصل. Health Connect ما بيعرضش قائمة ساعات للاقتران من جوه التطبيق؛ الاقتران بيتم في Samsung Health، وهنا بنعرض المصدر الحقيقي لكل قراءة بعد ما توصل.',
+                        style: TextStyle(height: 1.6))
+                  else ...[
+                    for (final source
+                        in _readings.map((r) => r.sourceLabel).toSet())
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(children: [
+                          const Icon(Icons.check_circle_rounded,
+                              color: SdColors.teal, size: 19),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(source)),
+                        ]),
+                      ),
+                    if (!_readings.any((r) => r.looksLikeWatch))
+                      const Text(
+                          'ملحوظة: القراءات الحالية مش مثبت إنها من ساعة (ممكن تكون من الموبايل)، فمش هنقول الساعة متصلة لحد ما توصل قراءة جهازها ساعة فعليًا.',
+                          style: TextStyle(color: SdColors.amber, height: 1.6)),
+                  ],
+                ],
+              )),
               const SizedBox(height: 18),
               Text('أحدث القراءات',
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
               if (_readings.isEmpty)
-                const SdCard(child: Row(children: [
-                  SdIconBadge(icon: Icons.heart_broken_rounded,
-                      color: SdColors.muted),
+                const SdCard(
+                    child: Row(children: [
+                  SdIconBadge(
+                      icon: Icons.heart_broken_rounded, color: SdColors.muted),
                   SizedBox(width: 14),
-                  Expanded(child: Text(
-                      'مفيش قراءات متاحة دلوقتي (مفقودة أو مرفوضة أو '
-                      'غير مدعومة) — ومش هنختلق أي رقم.')),
+                  Expanded(
+                      child:
+                          Text('مفيش قراءات متاحة دلوقتي (مفقودة أو مرفوضة أو '
+                              'غير مدعومة) — ومش هنختلق أي رقم.')),
                 ]))
               else
                 for (final r in _readings) ...[
                   _tile(
-                    icon: Icons.favorite_rounded, color: SdColors.danger,
-                    title: '${_typeName(r.type)}: ${r.value} ${r.unit}',
-                    subtitle: 'المصدر: ${r.source} · الجودة: '
-                        '${_qualityName(r.qualityAt(now))} · '
-                        '${r.timestamp.toLocal()}'),
+                      icon: Icons.favorite_rounded,
+                      color: SdColors.danger,
+                      title:
+                          '${_typeName(r.type)}: ${r.value.round()} ${r.unit == 'count' ? 'خطوة' : r.unit}',
+                      subtitle: 'المصدر الفعلي: ${r.sourceLabel} · الجودة: '
+                          '${_qualityName(r.qualityAt(now))} · '
+                          '${r.timestamp.toLocal()}'),
                   const SizedBox(height: 12),
                 ],
               const SizedBox(height: 6),
-              _tile(icon: Icons.directions_run_rounded,
+              _tile(
+                  icon: Icons.directions_run_rounded,
                   color: const Color(0xFFA78BFA),
                   title: 'حساسات الحركة',
                   subtitle: 'مخططة في مرحلة قادمة.'),
               const SizedBox(height: 12),
-              _tile(icon: Icons.cloud_off_rounded,
+              _tile(
+                  icon: Icons.cloud_off_rounded,
                   color: const Color(0xFF34D399),
                   title: 'الخادم والمزامنة',
                   subtitle: 'غير متصل بالتصميم؛ كل حاجة محلية على جهازك.'),
@@ -153,17 +210,23 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
     );
   }
 
-  Widget _tile({required IconData icon, required Color color,
-      required String title, required String subtitle, Widget? trailing}) =>
-    SdCard(child: Row(children: [
-      SdIconBadge(icon: icon, color: color),
-      const SizedBox(width: 14),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+  Widget _tile(
+          {required IconData icon,
+          required Color color,
+          required String title,
+          required String subtitle,
+          Widget? trailing}) =>
+      SdCard(
+          child: Row(children: [
+        SdIconBadge(icon: icon, color: color),
+        const SizedBox(width: 14),
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 3),
           Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
         ])),
-      if (trailing != null) trailing,
-    ]));
+        if (trailing != null) trailing,
+      ]));
 }

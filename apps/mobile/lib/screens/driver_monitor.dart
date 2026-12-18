@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../data/trip_service.dart';
 import '../domain/drowsiness_monitor.dart';
 import '../ui/app_theme.dart';
 
@@ -13,7 +14,8 @@ import '../ui/app_theme.dart';
 /// is recorded. Alerts are advisory only.
 class DriverMonitor extends StatefulWidget {
   const DriverMonitor({super.key});
-  @override State<DriverMonitor> createState() => _DriverMonitorState();
+  @override
+  State<DriverMonitor> createState() => _DriverMonitorState();
 }
 
 class _DriverMonitorState extends State<DriverMonitor> {
@@ -28,23 +30,24 @@ class _DriverMonitorState extends State<DriverMonitor> {
   String _diag = 'لسه ما وصلتش إطارات من الكاميرا';
   int _frames = 0;
 
-  bool get _supported =>
-      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  bool get _supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
-  @override void initState() { super.initState(); _init(); }
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
 
   Future<void> _init() async {
     if (!_supported) {
-      setState(() => _status =
-          'مراقبة الوجه متاحة على أندرويد وآيفون بس، '
+      setState(() => _status = 'مراقبة الوجه متاحة على أندرويد وآيفون بس، '
           'ومش متاحة على المنصة دي.');
       return;
     }
     final perm = await Permission.camera.request();
     if (!mounted) return;
     if (!perm.isGranted) {
-      setState(() => _status =
-          'إذن الكاميرا مرفوض، فمراقبة النعاس مش شغالة. '
+      setState(() => _status = 'إذن الكاميرا مرفوض، فمراقبة النعاس مش شغالة. '
           'فعّل الإذن من إعدادات الجهاز.');
       return;
     }
@@ -56,13 +59,16 @@ class _DriverMonitorState extends State<DriverMonitor> {
       _cam = CameraController(_desc!, ResolutionPreset.medium,
           enableAudio: false,
           imageFormatGroup: Platform.isAndroid
-              ? ImageFormatGroup.nv21 : ImageFormatGroup.bgra8888);
+              ? ImageFormatGroup.nv21
+              : ImageFormatGroup.bgra8888);
       await _cam!.initialize();
-      _detector = FaceDetector(options: FaceDetectorOptions(
+      _detector = FaceDetector(
+          options: FaceDetectorOptions(
         enableClassification: true,
         enableLandmarks: true,
-        performanceMode: FaceDetectorMode.fast,
-        minFaceSize: 0.10,
+        performanceMode: FaceDetectorMode.accurate,
+        enableContours: true,
+        minFaceSize: 0.08,
       ));
       await _cam!.startImageStream(_onFrame);
       if (mounted) {
@@ -93,8 +99,7 @@ class _DriverMonitorState extends State<DriverMonitor> {
         DeviceOrientation.portraitDown: 180,
         DeviceOrientation.landscapeRight: 270,
       };
-      final comp = orientations[cam.value.deviceOrientation];
-      if (comp == null) return null;
+      final comp = orientations[cam.value.deviceOrientation] ?? 0;
       final deg = desc.lensDirection == CameraLensDirection.front
           ? (desc.sensorOrientation + comp) % 360
           : (desc.sensorOrientation - comp + 360) % 360;
@@ -115,7 +120,13 @@ class _DriverMonitorState extends State<DriverMonitor> {
   Future<void> _onFrame(CameraImage image) async {
     if (_busy || _detector == null) return;
     final input = _input(image);
-    if (input == null) { if(mounted && _frames++ % 30 == 0) setState(()=>_diag='تشخيص: صيغة إطار الكاميرا غير مدعومة (${image.format.group}) — جرّب إعادة بدء الرحلة'); return; }
+    if (input == null) {
+      _frames++;
+      if (mounted)
+        setState(() => _diag =
+            'تشخيص: إطار غير مدعوم (${image.format.group} · raw=${image.format.raw} · planes=${image.planes.length} · ${image.width}×${image.height}) — المراقبة مش شغالة على الصيغة دي');
+      return;
+    }
     _busy = true;
     try {
       final faces = await _detector!.processImage(input);
@@ -126,26 +137,56 @@ class _DriverMonitorState extends State<DriverMonitor> {
         final l = f.leftEyeOpenProbability;
         final r = f.rightEyeOpenProbability;
         final eyes = [l, r].whereType<double>().toList();
-        if (eyes.isNotEmpty) eyeOpen = eyes.reduce((a,b)=>a<b?a:b);
+        final probability =
+            eyes.isEmpty ? null : eyes.reduce((a, b) => a < b ? a : b);
+        double? contourRatio;
+        for (final type in [
+          FaceContourType.leftEye,
+          FaceContourType.rightEye,
+        ]) {
+          final points = f.contours[type]?.points;
+          if (points == null || points.length < 4) continue;
+          var minX = points.first.x, maxX = points.first.x;
+          var minY = points.first.y, maxY = points.first.y;
+          for (final point in points) {
+            if (point.x < minX) minX = point.x;
+            if (point.x > maxX) maxX = point.x;
+            if (point.y < minY) minY = point.y;
+            if (point.y > maxY) maxY = point.y;
+          }
+          final width = maxX - minX;
+          if (width <= 0) continue;
+          final ratio = (maxY - minY) / width;
+          if (contourRatio == null || ratio < contourRatio) {
+            contourRatio = ratio;
+          }
+        }
+        eyeOpen = eyeOpenEstimate(
+            probability: probability, contourRatio: contourRatio);
         headX = f.headEulerAngleX;
         headY = f.headEulerAngleY;
       }
       final alert = _monitor.add(
         now: DateTime.now(),
         faceFound: faces.isNotEmpty,
-        eyeOpen: eyeOpen, headX: headX, headY: headY,
+        eyeOpen: eyeOpen,
+        headX: headX,
+        headY: headY,
       );
       if (!mounted) return;
       _frames++;
       final diag = faces.isEmpty
           ? 'تشخيص: الكاميرا شغالة ($_frames إطار) لكن مفيش وجه مكتشف — قرّب وجهك وخلّي الإضاءة قدامك'
-          : 'تشخيص: وجه مكتشف ✓ · احتمال العين مفتوحة: ${eyeOpen == null ? 'غير متاح من الكاميرا' : '${(eyeOpen*100).round()}%'} · إطارات: $_frames';
-      if (alert != _alert || _frames % 15 == 0) {
-        setState(() { _alert = alert; _diag = diag; });
+          : 'تشخيص: وجه مكتشف ✓ · احتمال العين مفتوحة: ${eyeOpen == null ? 'غير متاح من الكاميرا' : '${(eyeOpen * 100).round()}%'} · إطارات: $_frames';
+      if (alert != _alert || diag != _diag) {
+        setState(() {
+          _alert = alert;
+          _diag = diag;
+        });
       }
       if (alert != MonitorAlert.none) _warn();
     } catch (e) {
-      if (mounted && _frames % 30 == 0) setState(()=>_diag='تشخيص: خطأ معالجة إطار: $e');
+      if (mounted) setState(() => _diag = 'تشخيص: خطأ معالجة إطار: $e');
     } finally {
       _busy = false;
     }
@@ -154,10 +195,12 @@ class _DriverMonitorState extends State<DriverMonitor> {
   void _warn() {
     final now = DateTime.now();
     if (_lastBeep != null &&
-        now.difference(_lastBeep!) < const Duration(seconds: 2)) { return; }
+        now.difference(_lastBeep!) < const Duration(seconds: 2)) {
+      return;
+    }
     _lastBeep = now;
-    SystemSound.play(SystemSoundType.alert);
-    HapticFeedback.heavyImpact();
+    TripService.beep();
+    HapticFeedback.vibrate();
   }
 
   String get _alertText => switch (_alert) {
@@ -168,18 +211,20 @@ class _DriverMonitorState extends State<DriverMonitor> {
         MonitorAlert.none => _status,
       };
 
-  @override void dispose() {
+  @override
+  void dispose() {
     _cam?.stopImageStream().catchError((_) {});
     _cam?.dispose();
     _detector?.close();
     super.dispose();
   }
 
-  @override Widget build(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
     final cam = _cam;
     final ready = cam != null && cam.value.isInitialized;
-    final danger = _alert == MonitorAlert.eyesClosed ||
-        _alert == MonitorAlert.headDown;
+    final danger =
+        _alert == MonitorAlert.eyesClosed || _alert == MonitorAlert.headDown;
     return Column(children: [
       Container(
         clipBehavior: Clip.antiAlias,
@@ -191,9 +236,17 @@ class _DriverMonitorState extends State<DriverMonitor> {
               width: danger ? 3 : 1.5),
         ),
         child: ready
-            ? AspectRatio(aspectRatio: cam.value.aspectRatio,
+            ? AspectRatio(
+                // CameraController.aspectRatio is sensor-landscape
+                // (e.g. 16:9); in portrait the displayed preview is
+                // the reciprocal, otherwise the face looks squeezed.
+                aspectRatio:
+                    MediaQuery.of(context).orientation == Orientation.portrait
+                        ? 1 / cam.value.aspectRatio
+                        : cam.value.aspectRatio,
                 child: CameraPreview(cam))
-            : Padding(padding: const EdgeInsets.all(28),
+            : Padding(
+                padding: const EdgeInsets.all(28),
                 child: Text(_status, textAlign: TextAlign.center)),
       ),
       const SizedBox(height: 12),
@@ -205,22 +258,24 @@ class _DriverMonitorState extends State<DriverMonitor> {
           color: danger
               ? SdColors.danger.withOpacity(.22)
               : SdColors.surface.withOpacity(.85),
-          border: Border.all(
-              color: danger ? SdColors.danger : Colors.white24),
+          border: Border.all(color: danger ? SdColors.danger : Colors.white24),
         ),
         child: Row(children: [
-          Icon(danger ? Icons.warning_amber_rounded
-              : Icons.visibility_rounded,
+          Icon(danger ? Icons.warning_amber_rounded : Icons.visibility_rounded,
               color: danger ? SdColors.danger : SdColors.teal, size: 30),
           const SizedBox(width: 12),
-          Expanded(child: Text(_alertText,
-              style: TextStyle(fontSize: danger ? 19 : 15,
-                  fontWeight: FontWeight.w900,
-                  color: danger ? Colors.white : SdColors.text))),
+          Expanded(
+              child: Text(_alertText,
+                  style: TextStyle(
+                      fontSize: danger ? 19 : 15,
+                      fontWeight: FontWeight.w900,
+                      color: danger ? Colors.white : SdColors.text))),
         ]),
       ),
       const SizedBox(height: 8),
-      Text(_diag, textAlign: TextAlign.center, style: const TextStyle(color: SdColors.muted, fontSize: 12)),
+      Text(_diag,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: SdColors.muted, fontSize: 12)),
     ]);
   }
 }

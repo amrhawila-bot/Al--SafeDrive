@@ -3,6 +3,25 @@
 /// false-alarms/hour per user/lighting/glasses before claims.
 enum MonitorAlert { none, eyesClosed, headDown, headTurned, noFace }
 
+/// Combines ML Kit classification probability with an eye-contour
+/// aspect ratio (height / width). Some devices return no eye-open
+/// probability, and a clearly flattened contour is strong evidence
+/// of closure even when the probability is optimistic. Returns a
+/// 0..1 open estimate, or null when neither signal exists.
+double? eyeOpenEstimate({double? probability, double? contourRatio}) {
+  double? contourEstimate;
+  if (contourRatio != null && contourRatio.isFinite) {
+    // Typical open-eye contour ratio is roughly 0.22–0.35; a closed
+    // eye flattens toward 0.03–0.10. Map conservatively.
+    contourEstimate = ((contourRatio - 0.04) / 0.20).clamp(0.0, 1.0);
+  }
+  if (probability == null) return contourEstimate;
+  if (contourEstimate == null) return probability.clamp(0.0, 1.0);
+  return probability < contourEstimate
+      ? probability.clamp(0.0, 1.0)
+      : contourEstimate;
+}
+
 class DrowsinessMonitor {
   final double closedThreshold;
   final Duration closedFor;
@@ -10,8 +29,8 @@ class DrowsinessMonitor {
   final Duration noFaceFor;
   DateTime? _closedSince, _headSince, _noFaceSince;
   DrowsinessMonitor({
-    this.closedThreshold = 0.35,
-    this.closedFor = const Duration(milliseconds: 1200),
+    this.closedThreshold = 0.45,
+    this.closedFor = const Duration(milliseconds: 1000),
     this.headFor = const Duration(seconds: 2),
     this.noFaceFor = const Duration(seconds: 3),
   });
@@ -29,7 +48,8 @@ class DrowsinessMonitor {
       _closedSince = _headSince = null;
       _noFaceSince ??= now;
       return now.difference(_noFaceSince!) >= noFaceFor
-          ? MonitorAlert.noFace : MonitorAlert.none;
+          ? MonitorAlert.noFace
+          : MonitorAlert.none;
     }
     _noFaceSince = null;
     if (eyeOpen != null && eyeOpen < closedThreshold) {
@@ -40,13 +60,14 @@ class DrowsinessMonitor {
     } else if (eyeOpen != null) {
       _closedSince = null;
     }
-    final headBad = (headX != null && headX < -22) ||
-        (headY != null && headY.abs() > 38);
+    final headBad =
+        (headX != null && headX < -22) || (headY != null && headY.abs() > 38);
     if (headBad) {
       _headSince ??= now;
       if (now.difference(_headSince!) >= headFor) {
         return (headX != null && headX < -22)
-            ? MonitorAlert.headDown : MonitorAlert.headTurned;
+            ? MonitorAlert.headDown
+            : MonitorAlert.headTurned;
       }
     } else {
       _headSince = null;

@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.health.connect.client.PermissionController
 import com.safedrive.ai.HealthConnectManager
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -33,6 +35,40 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/trip_service")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        TripForegroundService.start(
+                            this, call.argument<String>("camerasJson") ?: "[]"
+                        )
+                        result.success(true)
+                    }
+                    "updateCameras" -> {
+                        TripForegroundService.update(
+                            this, call.argument<String>("camerasJson") ?: "[]"
+                        )
+                        result.success(true)
+                    }
+                    "stop" -> {
+                        TripForegroundService.stop(this)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/alert")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "beep") {
+                    try {
+                        ToneGenerator(AudioManager.STREAM_ALARM, 100)
+                            .startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 900)
+                    } catch (_: Exception) { }
+                    result.success(true)
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/health")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

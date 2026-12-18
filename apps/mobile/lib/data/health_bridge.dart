@@ -7,12 +7,16 @@ import 'platform_info.dart';
 /// HealthKit (iOS). Values are contextual evidence only, never a
 /// medical diagnosis and never a sole safety trigger.
 class HealthReading {
-  final String type; // heart_rate | steps | sleep_minutes | spo2 | skin_temperature
+  final String
+      type; // heart_rate | steps | sleep_minutes | spo2 | skin_temperature
   final double value;
   final String unit;
   final DateTime timestamp;
   final String source; // health_connect | healthkit
   final String? origin; // data origin package / source name when provided
+  final String? deviceManufacturer;
+  final String? deviceModel;
+  final int? deviceType; // Health Connect Device.TYPE_* when provided
   const HealthReading({
     required this.type,
     required this.value,
@@ -20,10 +24,55 @@ class HealthReading {
     required this.timestamp,
     required this.source,
     this.origin,
+    this.deviceManufacturer,
+    this.deviceModel,
+    this.deviceType,
   });
 
+  /// Human-readable actual data source. A watch is only claimed
+  /// when the record itself says so (device type/model or a known
+  /// watch-writing app); phone steps alone never prove a watch.
+  String get sourceLabel {
+    final originName = switch (origin) {
+      'com.samsung.android.app.shealth' => 'Samsung Health',
+      'com.samsung.android.service.health' => 'Samsung Health',
+      'com.google.android.apps.fitness' => 'Google Fit',
+      'android' => 'الموبايل نفسه (Health Connect)',
+      null => source,
+      _ => origin!,
+    };
+    final device = [
+      if (deviceManufacturer != null && deviceManufacturer!.isNotEmpty)
+        deviceManufacturer!,
+      if (deviceModel != null && deviceModel!.isNotEmpty) deviceModel!,
+    ].join(' ');
+    final typeName = switch (deviceType) {
+      1 => 'ساعة ذكية',
+      2 => 'موبايل',
+      3 => 'ميزان',
+      4 => 'خاتم ذكي',
+      5 => 'جهاز على الرأس',
+      6 => 'سوار لياقة',
+      7 => 'حزام صدر',
+      8 => 'شاشة عرض',
+      _ => null,
+    };
+    final parts = [
+      originName,
+      if (device.isNotEmpty) device,
+      if (typeName != null) typeName,
+    ];
+    return parts.join(' · ');
+  }
+
+  bool get looksLikeWatch =>
+      deviceType == 1 ||
+      (deviceModel?.toLowerCase().contains('watch') ?? false) ||
+      (deviceModel?.toLowerCase().contains('galaxy') ?? false);
+
   /// Freshness is computed, never assumed.
-  DataQuality qualityAt(DateTime now, {Duration maxAge = const Duration(hours: 6)}) {
+  DataQuality qualityAt(DateTime now,
+      {Duration maxAge = const Duration(hours: 6)}) {
     if (timestamp.isAfter(now.add(const Duration(minutes: 5)))) {
       return DataQuality.degraded; // clock skew
     }
@@ -54,11 +103,15 @@ class HealthReading {
       timestamp: DateTime.fromMillisecondsSinceEpoch(ts, isUtc: true),
       source: (m['source'] as String?) ?? 'unknown',
       origin: m['origin'] as String?,
+      deviceManufacturer: m['deviceManufacturer'] as String?,
+      deviceModel: m['deviceModel'] as String?,
+      deviceType: (m['deviceType'] as num?)?.toInt(),
     );
   }
 }
 
 enum HealthAvailability { available, unavailable, updateRequired, unknown }
+
 enum HealthPermission { granted, denied, notRequested, unknown }
 
 class HealthStatus {
@@ -66,7 +119,8 @@ class HealthStatus {
   final HealthPermission permission;
   final String platform; // android | ios | other
   final String? detail;
-  const HealthStatus(this.availability, this.permission, this.platform, [this.detail]);
+  const HealthStatus(this.availability, this.permission, this.platform,
+      [this.detail]);
 }
 
 /// Platform-channel interface implemented natively:
@@ -86,8 +140,10 @@ class HealthBridge {
 
   Future<HealthStatus> status() async {
     if (_guarded) {
-      return HealthStatus(HealthAvailability.unavailable,
-          HealthPermission.unknown, support.platformName,
+      return HealthStatus(
+          HealthAvailability.unavailable,
+          HealthPermission.unknown,
+          support.platformName,
           support.healthUnavailableReason);
     }
     try {
@@ -117,8 +173,8 @@ class HealthBridge {
       return const HealthStatus(HealthAvailability.unavailable,
           HealthPermission.unknown, 'other', 'native bridge not registered');
     } on PlatformException catch (e) {
-      return HealthStatus(HealthAvailability.unknown,
-          HealthPermission.unknown, 'other', e.message);
+      return HealthStatus(HealthAvailability.unknown, HealthPermission.unknown,
+          'other', e.message);
     }
   }
 
@@ -144,8 +200,11 @@ class HealthBridge {
 
   Future<bool> openHealthSettings() async {
     if (_guarded) return false;
-    try { return await _ch.invokeMethod<bool>('openHealthSettings') ?? false; }
-    catch (_) { return false; }
+    try {
+      return await _ch.invokeMethod<bool>('openHealthSettings') ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Reads latest readings within [hours]. Empty list means missing,
@@ -153,8 +212,8 @@ class HealthBridge {
   Future<List<HealthReading>> readLatest({int hours = 24}) async {
     if (_guarded) return const [];
     try {
-      final raw = await _ch.invokeListMethod<dynamic>(
-          'readLatest', {'hours': hours});
+      final raw =
+          await _ch.invokeListMethod<dynamic>('readLatest', {'hours': hours});
       if (raw == null) return const [];
       return raw
           .whereType<Map<dynamic, dynamic>>()

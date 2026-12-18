@@ -6,6 +6,9 @@ void main() {
   testWidgets('Arabic RTL home shows hero and services', (tester) async {
     await tester.pumpWidget(const SafeDriveApp());
     await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('SafeDrive AI'), findsOneWidget); // splash intro
+    await tester.pump(const Duration(milliseconds: 1400));
+    await tester.pumpAndSettle();
     expect(find.text('SafeDrive AI'), findsOneWidget);
     expect(find.text('ابدأ رحلتك الآن'), findsOneWidget);
     final dir = Directionality.of(

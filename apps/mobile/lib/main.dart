@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 import 'ui/app_theme.dart';
 
 void main() => runApp(const SafeDriveApp());
@@ -32,7 +32,7 @@ class SafeDriveApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: const HomeScreen(),
+      home: const SplashScreen(),
     );
   }
 }

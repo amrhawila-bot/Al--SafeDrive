@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- SafeDrive shield-S mark (from the owner's uploaded logo),
+         redrawn as vector so CI template mipmap restore cannot
+         overwrite it. -->
+    <path
+        android:pathData="M54,14 C66,20 78,23 88,24 C88,52 76,76 54,94 C32,76 20,52 20,24 C30,23 42,20 54,14 Z"
+        android:strokeWidth="7"
+        android:strokeColor="#14B8A6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"/>
+    <path
+        android:pathData="M72,40 L44,40 a8,8 0 1,0 8,16 L60,56 a8,8 0 1,1 -8,16 L36,72"
+        android:strokeWidth="7"
+        android:strokeColor="#2DD4BF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"/>
+</vector>

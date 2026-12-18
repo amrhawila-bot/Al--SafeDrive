@@ -2,19 +2,19 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
-/// SafeDrive AI premium identity: deep midnight, electric teal and
+/// SafeDrive AI premium identity: deep green cockpit, vivid green and
 /// warm amber — a night-driving cockpit feel. No paid assets/fonts;
 /// Arabic system fonts are used via fallback.
 abstract final class SdColors {
-  static const bg = Color(0xFF060B16);
-  static const bg2 = Color(0xFF0B1626);
-  static const surface = Color(0xFF101E33);
-  static const surface2 = Color(0xFF16283F);
-  static const teal = Color(0xFF22D3C5);
-  static const cyan = Color(0xFF38BDF8);
+  static const bg = Color(0xFF04120B);
+  static const bg2 = Color(0xFF071D12);
+  static const surface = Color(0xFF0B2517);
+  static const surface2 = Color(0xFF10331F);
+  static const teal = Color(0xFF22E584);
+  static const cyan = Color(0xFF2DD4BF);
   static const amber = Color(0xFFF5B544);
   static const text = Color(0xFFF2F7FC);
-  static const muted = Color(0xFF9DB2C8);
+  static const muted = Color(0xFFA7C4B5);
   static const danger = Color(0xFFFF6B6B);
 }
 

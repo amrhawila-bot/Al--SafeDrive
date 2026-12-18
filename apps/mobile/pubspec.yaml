@@ -28,5 +28,8 @@ dev_dependencies:
 dependency_overrides:
   geolocator_android: 4.6.1
   path_provider_android: 2.2.10
+  # 2.0.26 declares compileSdk 35; this project builds with
+  # Flutter 3.24.5 (compileSdk 34), so AAR metadata checks fail.
+  flutter_plugin_android_lifecycle: 2.0.20
 flutter:
   uses-material-design: true

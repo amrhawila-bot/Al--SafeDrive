@@ -53,6 +53,11 @@ class LocalStore {
         {'ended_at': DateTime.now().toUtc().toIso8601String()},
         where: 'id = ?', whereArgs: [id]);
   }
+  Future<int> countAlerts() async {
+    final db = await open();
+    final rows = await db.rawQuery('SELECT COUNT(*) AS c FROM alerts');
+    return (rows.first['c'] as int?) ?? 0;
+  }
   Future<List<TripRecord>> listTrips() async {
     final db = await open();
     final rows = await db.query('trips', orderBy: 'id DESC');

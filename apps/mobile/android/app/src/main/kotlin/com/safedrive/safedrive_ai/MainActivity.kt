@@ -69,6 +69,21 @@ class MainActivity : FlutterFragmentActivity() {
                     result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/dial")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "dial") {
+                    val number = call.argument<String>("number") ?: ""
+                    try {
+                        startActivity(Intent(Intent.ACTION_DIAL,
+                            Uri.parse("tel:$number")))
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/health")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

@@ -21,5 +21,12 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+# Pin Android plugin implementations to versions compatible with the
+# CI toolchain (Flutter 3.24.5 / AGP 8.1 / Gradle 8.3). Newer releases
+# of these plugins assume a newer Android Gradle Plugin / compileSdk
+# than this project builds with.
+dependency_overrides:
+  geolocator_android: 4.6.1
+  path_provider_android: 2.2.10
 flutter:
   uses-material-design: true

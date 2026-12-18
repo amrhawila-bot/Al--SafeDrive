@@ -1,6 +1,7 @@
 package com.safedrive.safedrive_ai
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -47,6 +48,10 @@ class TripForegroundService : Service(), LocationListener {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // Location permission is requested in Dart before the trip starts
+    // and re-checked in startLocationUpdates(); startForeground must
+    // still be called promptly or Android kills the service.
+    @SuppressLint("MissingPermission", "ForegroundServicePermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
@@ -91,8 +96,17 @@ class TripForegroundService : Service(), LocationListener {
                 this, Manifest.permission.ACCESS_COARSE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
 
+    @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
-        if (!hasLocationPermission()) {
+        // Explicit inline permission check (also visible to lint):
+        // without a location grant we only update the notification.
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted && !coarseGranted) {
             updateNotification("الرحلة شغالة — إذن الموقع مطلوب لتنبيهات الرادار")
             return
         }
@@ -212,6 +226,9 @@ class TripForegroundService : Service(), LocationListener {
             .build()
     }
 
+    // Foreground-service notification; POST_NOTIFICATIONS is requested
+    // in Dart before the trip starts.
+    @SuppressLint("MissingPermission")
     private fun updateNotification(text: String) {
         try {
             getSystemService(NotificationManager::class.java)

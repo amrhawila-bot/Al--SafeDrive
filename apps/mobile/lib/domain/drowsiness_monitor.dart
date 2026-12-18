@@ -27,7 +27,16 @@ class DrowsinessMonitor {
   final Duration closedFor;
   final Duration headFor;
   final Duration noFaceFor;
-  DateTime? _closedSince, _headSince, _noFaceSince;
+  DateTime? _closedSince, _headSince, _noFaceSince, _openSince;
+  DateTime? _lastNow;
+
+  /// 0..1 progress toward the eyes-closed alert (for live UI).
+  double get closedProgress {
+    if (_closedSince == null || _lastNow == null) return 0;
+    return (_lastNow!.difference(_closedSince!).inMilliseconds /
+            closedFor.inMilliseconds)
+        .clamp(0.0, 1.0);
+  }
   DrowsinessMonitor({
     this.closedThreshold = 0.45,
     this.closedFor = const Duration(milliseconds: 1000),
@@ -44,6 +53,7 @@ class DrowsinessMonitor {
     double? headX,
     double? headY,
   }) {
+    _lastNow = now;
     if (!faceFound) {
       _closedSince = _headSince = null;
       _noFaceSince ??= now;
@@ -53,12 +63,20 @@ class DrowsinessMonitor {
     }
     _noFaceSince = null;
     if (eyeOpen != null && eyeOpen < closedThreshold) {
+      _openSince = null;
       _closedSince ??= now;
       if (now.difference(_closedSince!) >= closedFor) {
         return MonitorAlert.eyesClosed;
       }
     } else if (eyeOpen != null) {
-      _closedSince = null;
+      // Flicker tolerance: one optimistic frame must not restart
+      // the closure timer. Only a sustained open eye (>=400 ms)
+      // clears it, so a real 2-second closure always alerts.
+      _openSince ??= now;
+      if (now.difference(_openSince!) >=
+          const Duration(milliseconds: 400)) {
+        _closedSince = null;
+      }
     }
     final headBad =
         (headX != null && headX < -22) || (headY != null && headY.abs() > 38);

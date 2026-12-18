@@ -46,4 +46,37 @@ void main() {
         closeTo(0.9, 0.001));
     expect(eyeOpenEstimate(), isNull);
   });
+
+  test('eyes closed 2 seconds alerts, with frame flicker tolerated', () {
+    final m = DrowsinessMonitor();
+    final t0 = DateTime(2026, 12, 18, 23);
+    MonitorAlert at(int ms, double eye) => m.add(
+        now: t0.add(Duration(milliseconds: ms)),
+        faceFound: true,
+        eyeOpen: eye);
+    expect(at(0, 0.1), MonitorAlert.none);
+    expect(at(500, 0.1), MonitorAlert.none);
+    // One optimistic flicker frame must not restart the timer.
+    expect(at(700, 0.9), MonitorAlert.none);
+    expect(at(900, 0.1), MonitorAlert.none);
+    // Alert fires at 1s of closure, well within the 2s promise.
+    expect(at(1000, 0.1), MonitorAlert.eyesClosed);
+    expect(at(2000, 0.1), MonitorAlert.eyesClosed);
+    expect(m.closedProgress, 1);
+  });
+
+  test('normal blink and sustained open eye never alert', () {
+    final m = DrowsinessMonitor();
+    final t0 = DateTime(2026, 12, 18, 23);
+    MonitorAlert at(int ms, double eye) => m.add(
+        now: t0.add(Duration(milliseconds: ms)),
+        faceFound: true,
+        eyeOpen: eye);
+    expect(at(0, 0.1), MonitorAlert.none); // blink starts
+    expect(at(250, 0.95), MonitorAlert.none);
+    expect(at(800, 0.95), MonitorAlert.none); // sustained open clears
+    expect(at(900, 0.1), MonitorAlert.none); // new closure restarts
+    expect(at(1500, 0.1), MonitorAlert.none);
+    expect(at(1900, 0.1), MonitorAlert.eyesClosed);
+  });
 }

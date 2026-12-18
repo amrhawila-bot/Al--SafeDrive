@@ -29,6 +29,9 @@ class _DriverMonitorState extends State<DriverMonitor> {
   DateTime? _lastBeep;
   String _diag = 'لسه ما وصلتش إطارات من الكاميرا';
   int _frames = 0;
+  bool _faceFound = false;
+  double? _eyeOpen;
+  double? _headX, _headY;
 
   bool get _supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -178,12 +181,14 @@ class _DriverMonitorState extends State<DriverMonitor> {
       final diag = faces.isEmpty
           ? 'تشخيص: الكاميرا شغالة ($_frames إطار) لكن مفيش وجه مكتشف — قرّب وجهك وخلّي الإضاءة قدامك'
           : 'تشخيص: وجه مكتشف ✓ · احتمال العين مفتوحة: ${eyeOpen == null ? 'غير متاح من الكاميرا' : '${(eyeOpen * 100).round()}%'} · إطارات: $_frames';
-      if (alert != _alert || diag != _diag) {
-        setState(() {
-          _alert = alert;
-          _diag = diag;
-        });
-      }
+      setState(() {
+        _alert = alert;
+        _diag = diag;
+        _faceFound = faces.isNotEmpty;
+        _eyeOpen = eyeOpen;
+        _headX = headX;
+        _headY = headY;
+      });
       if (alert != MonitorAlert.none) _warn();
     } catch (e) {
       if (mounted) setState(() => _diag = 'تشخيص: خطأ معالجة إطار: $e');
@@ -217,6 +222,93 @@ class _DriverMonitorState extends State<DriverMonitor> {
     _cam?.dispose();
     _detector?.close();
     super.dispose();
+  }
+
+  Widget _indicator(String label, String value, bool ok, bool warn) =>
+      Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: warn
+                ? SdColors.danger.withOpacity(.20)
+                : SdColors.surface.withOpacity(.85),
+            border: Border.all(
+                color: warn
+                    ? SdColors.danger
+                    : ok
+                        ? SdColors.teal.withOpacity(.55)
+                        : Colors.white24),
+          ),
+          child: Column(children: [
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.circle,
+                  size: 9,
+                  color: warn
+                      ? SdColors.danger
+                      : ok
+                          ? SdColors.teal
+                          : SdColors.muted),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 13)),
+            ]),
+            const SizedBox(height: 4),
+            Text(value,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: SdColors.muted, fontSize: 12)),
+          ]),
+        ),
+      );
+
+  Widget _indicators() {
+    final eye = _eyeOpen;
+    final closed = eye != null && eye < _monitor.closedThreshold;
+    final headBad = (_headX != null && _headX! < -22) ||
+        (_headY != null && _headY!.abs() > 38);
+    return Column(children: [
+      Row(children: [
+        _indicator('الوجه', _faceFound ? 'مكتشف ✓' : 'مش ظاهر',
+            _faceFound, !_faceFound && _frames > 0),
+        const SizedBox(width: 10),
+        _indicator(
+            'العين',
+            eye == null
+                ? 'غير متاحة'
+                : closed
+                    ? 'مقفولة ${(eye * 100).round()}%'
+                    : 'مفتوحة ${(eye * 100).round()}%',
+            eye != null && !closed,
+            closed),
+        const SizedBox(width: 10),
+        _indicator(
+            'الرأس',
+            _headX == null
+                ? 'غير متاحة'
+                : headBad
+                    ? 'نازلة/ملفوفة'
+                    : 'مستقيمة',
+            _headX != null && !headBad,
+            headBad),
+      ]),
+      if (_monitor.closedProgress > 0) ...[
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: _monitor.closedProgress,
+            minHeight: 7,
+            backgroundColor: Colors.white.withOpacity(0.10),
+            color: SdColors.danger,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text('العين مقفولة… التحذير هيطلع لو استمرت',
+            style: TextStyle(color: SdColors.danger, fontSize: 12)),
+      ],
+    ]);
   }
 
   @override
@@ -279,6 +371,8 @@ class _DriverMonitorState extends State<DriverMonitor> {
           ]),
         ),
       ),
+      const SizedBox(height: 12),
+      _indicators(),
       const SizedBox(height: 8),
       Text(_diag,
           textAlign: TextAlign.center,

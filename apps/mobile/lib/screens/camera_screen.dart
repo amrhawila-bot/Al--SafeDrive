@@ -62,9 +62,9 @@ class _CameraScreenState extends State<CameraScreen> {
               borderRadius: BorderRadius.circular(28),
               color: SdColors.surface,
               border: Border.all(
-                  color: SdColors.teal.withValues(alpha: .35), width: 1.5),
+                  color: SdColors.teal.withOpacity(.35), width: 1.5),
               boxShadow: [BoxShadow(
-                  color: SdColors.teal.withValues(alpha: .14),
+                  color: SdColors.teal.withOpacity(.14),
                   blurRadius: 32, offset: const Offset(0, 16))],
             ),
             child: ready

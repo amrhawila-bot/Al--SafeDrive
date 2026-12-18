@@ -194,8 +194,8 @@ class _DriverMonitorState extends State<DriverMonitor> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           color: danger
-              ? SdColors.danger.withValues(alpha: .22)
-              : SdColors.surface.withValues(alpha: .85),
+              ? SdColors.danger.withOpacity(.22)
+              : SdColors.surface.withOpacity(.85),
           border: Border.all(
               color: danger ? SdColors.danger : Colors.white24),
         ),

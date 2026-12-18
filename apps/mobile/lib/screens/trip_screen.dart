@@ -97,7 +97,7 @@ class _TripScreenState extends State<TripScreen> {
             backgroundColor: SdColors.surface,
             labelStyle: TextStyle(fontWeight: FontWeight.w700,
                 color: p == _profile ? SdColors.bg : SdColors.text),
-            side: BorderSide(color: Colors.white.withValues(alpha: .12)),
+            side: BorderSide(color: Colors.white.withOpacity(.12)),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             onSelected: _running ? null : (_) => setState(() => _profile = p),
           ),

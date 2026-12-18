@@ -20,6 +20,18 @@ class SafeDriveApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      // Arabic-first (RTL) with English ready: delegates and the
+      // 'en' locale are wired; UI strings are Arabic-primary today.
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler
+                .clamp(minScaleFactor: 0.9, maxScaleFactor: 1.35),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const HomeScreen(),
     );
   }

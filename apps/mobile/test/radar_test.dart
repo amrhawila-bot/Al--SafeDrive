@@ -7,6 +7,19 @@ void main() {
     expect(d, closeTo(1112, 5));
   });
 
+  test('known coordinates: exactly 1500 m north alerts, 1501 m does not', () {
+    // Latitude offset for 1500 m on the haversine sphere used in
+    // radar.dart (R = 6371000 m): degrees(1500 / 6371000).
+    const offset1500 = 0.013489824088780957;
+    final d1500 = haversineMeters(30.0, 31.0, 30.0 + offset1500, 31.0);
+    expect(d1500, closeTo(1500, 0.01));
+    expect(radarAlertBand(d1500), 1500);
+    const offset1501 = 0.013498817304840146;
+    final d1501 = haversineMeters(30.0, 31.0, 30.0 + offset1501, 31.0);
+    expect(d1501, closeTo(1501, 0.01));
+    expect(radarAlertBand(d1501), isNull);
+  });
+
   test('alert starts at exactly 1.5 km and repeats in closer bands', () {
     expect(radarAlertBand(1600), isNull);
     expect(radarWarning(1600), RadarWarning.none);

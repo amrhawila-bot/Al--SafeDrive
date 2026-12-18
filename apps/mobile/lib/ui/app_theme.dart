@@ -30,8 +30,12 @@ ThemeData safeDriveTheme() {
   );
   const fonts = ['Noto Kufi Arabic', 'Cairo', 'Segoe UI', 'Roboto'];
   TextStyle s(double size, FontWeight w, [Color c = SdColors.text]) =>
-      TextStyle(fontSize: size, fontWeight: w, color: c,
-          fontFamilyFallback: fonts, height: 1.45);
+      TextStyle(
+          fontSize: size,
+          fontWeight: w,
+          color: c,
+          fontFamilyFallback: fonts,
+          height: 1.45);
   return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
@@ -52,8 +56,11 @@ ThemeData safeDriveTheme() {
       foregroundColor: SdColors.text,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
-          color: SdColors.text, fontFamilyFallback: fonts),
+      titleTextStyle: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          color: SdColors.text,
+          fontFamilyFallback: fonts),
     ),
     cardTheme: CardTheme(
       color: SdColors.surface.withOpacity(.82),
@@ -73,15 +80,18 @@ ThemeData safeDriveTheme() {
       ),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-          (st) => st.contains(WidgetState.selected) ? SdColors.bg : SdColors.muted),
+      thumbColor: WidgetStateProperty.resolveWith((st) =>
+          st.contains(WidgetState.selected) ? SdColors.bg : SdColors.muted),
       trackColor: WidgetStateProperty.resolveWith((st) =>
-          st.contains(WidgetState.selected) ? SdColors.teal : SdColors.surface2),
+          st.contains(WidgetState.selected)
+              ? SdColors.teal
+              : SdColors.surface2),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: SdColors.surface,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(18),
+      border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(color: Colors.white.withOpacity(.1))),
     ),
   );
@@ -95,21 +105,25 @@ class SdBackground extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topRight, end: Alignment.bottomLeft,
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
             colors: [SdColors.bg2, SdColors.bg, Color(0xFF08131F)],
           ),
         ),
         child: Stack(children: [
           Positioned(top: -120, left: -80, child: _glow(SdColors.teal, 280)),
-          Positioned(bottom: -140, right: -60, child: _glow(SdColors.cyan, 320)),
+          Positioned(
+              bottom: -140, right: -60, child: _glow(SdColors.cyan, 320)),
           child,
         ]),
       );
   Widget _glow(Color c, double size) => Container(
-        width: size, height: size,
-        decoration: BoxDecoration(shape: BoxShape.circle,
-            gradient: RadialGradient(colors: [
-              c.withOpacity(.20), c.withOpacity(0)])),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient:
+                RadialGradient(colors: [c.withOpacity(.20), c.withOpacity(0)])),
       );
 }
 
@@ -128,7 +142,9 @@ class SdScaffold extends StatelessWidget {
 class SdCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  const SdCard({super.key, required this.child,
+  const SdCard(
+      {super.key,
+      required this.child,
       this.padding = const EdgeInsets.all(20)});
   @override
   Widget build(BuildContext context) => ClipRRect(
@@ -139,16 +155,21 @@ class SdCard extends StatelessWidget {
             padding: padding,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topRight, end: Alignment.bottomLeft,
-                colors: [
-                  Colors.white.withOpacity(.10),
-                  SdColors.surface.withOpacity(.72),
-                  const Color(0xFF0A1728).withOpacity(.88),
-                ]),
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [
+                    Colors.white.withOpacity(.10),
+                    SdColors.surface.withOpacity(.72),
+                    const Color(0xFF0A1728).withOpacity(.88),
+                  ]),
               borderRadius: BorderRadius.circular(26),
               border: Border.all(color: Colors.white.withOpacity(.14)),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(.38),
-                  blurRadius: 32, offset: const Offset(0, 16))],
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withOpacity(.38),
+                    blurRadius: 32,
+                    offset: const Offset(0, 16))
+              ],
             ),
             child: child,
           ),
@@ -159,14 +180,16 @@ class SdCard extends StatelessWidget {
 class SdIconBadge extends StatelessWidget {
   final IconData icon;
   final Color color;
-  const SdIconBadge({super.key, required this.icon, this.color = SdColors.teal});
+  const SdIconBadge(
+      {super.key, required this.icon, this.color = SdColors.teal});
   @override
   Widget build(BuildContext context) => Container(
-        width: 52, height: 52,
+        width: 52,
+        height: 52,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(colors: [
-            color.withOpacity(.28), color.withOpacity(.10)]),
+          gradient: LinearGradient(
+              colors: [color.withOpacity(.28), color.withOpacity(.10)]),
           border: Border.all(color: color.withOpacity(.35)),
         ),
         child: Icon(icon, color: color, size: 27),
@@ -179,16 +202,19 @@ class SdEntrance extends StatelessWidget {
   final Widget child;
   const SdEntrance({super.key, this.index = 0, required this.child});
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: Duration(milliseconds: 450 + index * 90),
-        curve: Curves.easeOutCubic,
-        builder: (_, v, c) => Opacity(
-          opacity: v,
-          child: Transform.translate(offset: Offset(0, 18 * (1 - v)), child: c),
-        ),
-        child: child,
-      );
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 450 + index * 90),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, c) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, 18 * (1 - v)), child: c),
+      ),
+      child: child,
+    );
+  }
 }
 
 /// Abstract road + shield artwork drawn in code (no image assets).
@@ -197,9 +223,11 @@ class RoadArtPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final road = Path()
       ..moveTo(size.width * .38, size.height)
-      ..quadraticBezierTo(size.width * .46, size.height * .55, size.width * .47, size.height * .18)
+      ..quadraticBezierTo(size.width * .46, size.height * .55, size.width * .47,
+          size.height * .18)
       ..lineTo(size.width * .56, size.height * .18)
-      ..quadraticBezierTo(size.width * .58, size.height * .55, size.width * .72, size.height)
+      ..quadraticBezierTo(
+          size.width * .58, size.height * .55, size.width * .72, size.height)
       ..close();
     canvas.drawPath(road, Paint()..color = Colors.white.withOpacity(.07));
     final dash = Paint()
@@ -216,8 +244,8 @@ class RoadArtPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..color = SdColors.teal.withOpacity(.45);
-    canvas.drawCircle(Offset(size.width * .52, size.height * .34),
-        size.height * .24, ring);
+    canvas.drawCircle(
+        Offset(size.width * .52, size.height * .34), size.height * .24, ring);
     canvas.drawCircle(Offset(size.width * .52, size.height * .34),
         size.height * .34, ring..color = SdColors.cyan.withOpacity(.22));
   }
@@ -232,25 +260,39 @@ class SdRiskGauge extends StatelessWidget {
   final String label;
   const SdRiskGauge({super.key, this.value = .18, this.label = 'مستوى الخطر'});
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: value.clamp(0, 1)),
-        duration: const Duration(milliseconds: 1400),
-        curve: Curves.easeOutCubic,
-        builder: (_, v, __) => SizedBox(
-          width: 132, height: 132,
-          child: Stack(alignment: Alignment.center, children: [
-            CustomPaint(size: const Size(132, 132),
-                painter: _GaugePainter(v)),
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('${(v * 100).round()}٪',
-                  style: const TextStyle(fontSize: 30,
-                      fontWeight: FontWeight.w900, color: SdColors.text)),
-              Text(label, style: const TextStyle(fontSize: 11.5,
-                  fontWeight: FontWeight.w700, color: SdColors.muted)),
-              const Text('منخفض', style: TextStyle(fontSize: 12,
-                  fontWeight: FontWeight.w800, color: SdColors.teal)),
+  Widget build(BuildContext context) => Semantics(
+        label: '$label ${(value.clamp(0, 1) * 100).round()} بالمئة',
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: value.clamp(0, 1)),
+          duration: MediaQuery.of(context).disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 1400),
+          curve: Curves.easeOutCubic,
+          builder: (_, v, __) => SizedBox(
+            width: 132,
+            height: 132,
+            child: Stack(alignment: Alignment.center, children: [
+              CustomPaint(
+                  size: const Size(132, 132), painter: _GaugePainter(v)),
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('${(v * 100).round()}٪',
+                    style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w900,
+                        color: SdColors.text)),
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: SdColors.muted)),
+                const Text('منخفض',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: SdColors.teal)),
+              ]),
             ]),
-          ]),
+          ),
         ),
       );
 }
@@ -272,20 +314,26 @@ class _GaugePainter extends CustomPainter {
       ..strokeWidth = 11
       ..strokeCap = StrokeCap.round
       ..shader = const SweepGradient(
-        startAngle: math.pi * .75, endAngle: math.pi * 2.25,
+        startAngle: math.pi * .75,
+        endAngle: math.pi * 2.25,
         colors: [SdColors.teal, SdColors.cyan, SdColors.amber],
       ).createShader(rect);
-    canvas.drawArc(rect.deflate(8), math.pi * .75,
-        math.pi * 1.5 * v, false, arc);
+    canvas.drawArc(
+        rect.deflate(8), math.pi * .75, math.pi * 1.5 * v, false, arc);
     for (var i = 0; i <= 10; i++) {
       final a = math.pi * .75 + math.pi * 1.5 * i / 10;
       final c = rect.center;
       final p1 = c + Offset(math.cos(a), math.sin(a)) * (size.width / 2 - 20);
       final p2 = c + Offset(math.cos(a), math.sin(a)) * (size.width / 2 - 15);
-      canvas.drawLine(p1, p2, Paint()
-        ..color = Colors.white.withOpacity(.35)..strokeWidth = 1.6);
+      canvas.drawLine(
+          p1,
+          p2,
+          Paint()
+            ..color = Colors.white.withOpacity(.35)
+            ..strokeWidth = 1.6);
     }
   }
+
   @override
   bool shouldRepaint(covariant _GaugePainter old) => old.v != v;
 }
@@ -316,29 +364,43 @@ class CarRoadArtPainter extends CustomPainter {
     }
     // road perspective
     final road = Path()
-      ..moveTo(w * .06, h)..lineTo(w * .40, h * .58)
-      ..lineTo(w * .62, h * .58)..lineTo(w * .98, h)..close();
+      ..moveTo(w * .06, h)
+      ..lineTo(w * .40, h * .58)
+      ..lineTo(w * .62, h * .58)
+      ..lineTo(w * .98, h)
+      ..close();
     canvas.drawPath(road, Paint()..color = const Color(0xFF0A1424));
     final edge = Paint()
-      ..color = SdColors.teal.withOpacity(.75)..strokeWidth = 2.4;
+      ..color = SdColors.teal.withOpacity(.75)
+      ..strokeWidth = 2.4;
     canvas.drawLine(Offset(w * .06, h), Offset(w * .40, h * .58), edge);
     canvas.drawLine(Offset(w * .98, h), Offset(w * .62, h * .58), edge);
     final dash = Paint()
-      ..color = SdColors.amber..strokeCap = StrokeCap.round;
+      ..color = SdColors.amber
+      ..strokeCap = StrokeCap.round;
     for (var i = 0; i < 5; i++) {
       final t = i / 5;
       final y = h * (.62 + t * .34);
       dash.strokeWidth = 2 + t * 5;
-      canvas.drawLine(Offset(w * .51, y), Offset(w * .51, y + 6 + t * 16), dash);
+      canvas.drawLine(
+          Offset(w * .51, y), Offset(w * .51, y + 6 + t * 16), dash);
     }
     // headlight beams
     final beam = Paint()..color = SdColors.amber.withOpacity(.13);
-    canvas.drawPath(Path()
-      ..moveTo(w * .34, h * .80)..lineTo(w * .10, h)
-      ..lineTo(w * .40, h)..close(), beam);
-    canvas.drawPath(Path()
-      ..moveTo(w * .68, h * .80)..lineTo(w * .64, h)
-      ..lineTo(w * .94, h)..close(), beam);
+    canvas.drawPath(
+        Path()
+          ..moveTo(w * .34, h * .80)
+          ..lineTo(w * .10, h)
+          ..lineTo(w * .40, h)
+          ..close(),
+        beam);
+    canvas.drawPath(
+        Path()
+          ..moveTo(w * .68, h * .80)
+          ..lineTo(w * .64, h)
+          ..lineTo(w * .94, h)
+          ..close(),
+        beam);
     // car body (rear view silhouette)
     final car = Path()
       ..moveTo(w * .28, h * .86)
@@ -350,36 +412,49 @@ class CarRoadArtPainter extends CustomPainter {
       ..lineTo(w * .34, h * .90)
       ..quadraticBezierTo(w * .28, h * .90, w * .28, h * .86)
       ..close();
-    canvas.drawPath(car, Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-        colors: [Color(0xFF1D3A57), Color(0xFF081426)],
-      ).createShader(Rect.fromLTWH(w * .28, h * .58, w * .46, h * .32)));
-    canvas.drawPath(car, Paint()
-      ..style = PaintingStyle.stroke..strokeWidth = 1.8
-      ..color = SdColors.teal.withOpacity(.65));
+    canvas.drawPath(
+        car,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1D3A57), Color(0xFF081426)],
+          ).createShader(Rect.fromLTWH(w * .28, h * .58, w * .46, h * .32)));
+    canvas.drawPath(
+        car,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..color = SdColors.teal.withOpacity(.65));
     // rear window
     final win = Path()
       ..moveTo(w * .40, h * .70)
       ..quadraticBezierTo(w * .44, h * .61, w * .51, h * .61)
-      ..quadraticBezierTo(w * .58, h * .61, w * .62, h * .70)..close();
+      ..quadraticBezierTo(w * .58, h * .61, w * .62, h * .70)
+      ..close();
     canvas.drawPath(win, Paint()..color = SdColors.cyan.withOpacity(.30));
     // tail lights + plate + wheels
     final tail = Paint()..color = const Color(0xFFFF4D5E);
-    canvas.drawRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * .31, h * .78, w * .11, h * .028),
-        const Radius.circular(6)), tail);
-    canvas.drawRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * .60, h * .78, w * .11, h * .028),
-        const Radius.circular(6)), tail);
-    canvas.drawRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * .46, h * .80, w * .10, h * .045),
-        const Radius.circular(4)),
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * .31, h * .78, w * .11, h * .028),
+            const Radius.circular(6)),
+        tail);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * .60, h * .78, w * .11, h * .028),
+            const Radius.circular(6)),
+        tail);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * .46, h * .80, w * .10, h * .045),
+            const Radius.circular(4)),
         Paint()..color = Colors.white.withOpacity(.88));
     final wheel = Paint()..color = const Color(0xFF02060D);
     canvas.drawCircle(Offset(w * .34, h * .90), w * .045, wheel);
     canvas.drawCircle(Offset(w * .68, h * .90), w * .045, wheel);
   }
+
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

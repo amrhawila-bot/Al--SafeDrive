@@ -108,3 +108,32 @@ already covers Phase 3 on-device.
   webhook/watch projects): principles only, never copy code.
 - MediaPipe model bundle: Apache-2.0 per model cards; keep notices
   when bundling `face_landmarker.task` in Phase 3.
+
+## 6. Camera ML Kit, Health Connect sources, foreground service, OSM radar (2026-12-18)
+
+Checked again for the camera/watch/radar round. Honest headline:
+still **no single specialized published skill** covering SafeDrive's
+combination. Relevant published skills found and used as principles
+only (no code copied):
+
+| Source | License | Principle applied |
+|---|---|---|
+| iChintanSoni/skills-master `foreground-services` SKILL.md | MIT | Declare `foregroundServiceType="location"` + matching `FOREGROUND_SERVICE_LOCATION` permission, post the required notification and call `startForeground` promptly with the typed overload |
+| iChintanSoni/skills-master `ml-kit` SKILL.md | MIT (repo) | On-device ML Kit face detection for latency/privacy/offline; enabling contours+landmarks+classification together multiplies latency, so enable only what the feature needs |
+| vennamprasad/Awesome-Android-AI-Agent-Skills | see repo | Catalog only: `android-camerax-mlkit`, `android-background-execution`, `android-notifications` skills exist; no code taken |
+| shinyorg/skills (`shiny-health`, `shiny-locations`) | see repo | HealthKit/Health Connect + GPS/geofencing guidance is for .NET MAUI/Shiny, not Flutter — principle only, not applicable code |
+| solutionforest android-health-connect `skills.md` | see site | React Native library skill; useful honesty pattern (Health Connect has no push, first read may be empty while Samsung Health syncs) — applied as UI copy, no code |
+| OpenStreetMap / Overpass API | ODbL (data) | `highway=speed_camera` / `enforcement=maxspeed` nodes, attribution "© OpenStreetMap contributors", cache locally, warn coverage may be incomplete |
+
+Applied in this round:
+- Foreground service typed `location` with matching permission,
+  visible notification, typed `startForeground` on API 29+.
+- ML Kit: classification + contours only (landmarks dropped to
+  reduce latency), eye-open estimate combines probability with
+  eye-contour aspect ratio, live Arabic diagnostic.
+- Health Connect: actual record `metadata.device` (manufacturer /
+  model / type) and `dataOrigin` are shown; a watch is only claimed
+  when the record itself says so.
+- Radar: Overpass query with a descriptive User-Agent, on-device
+  cache for offline alerts, ODbL attribution in UI and README,
+  first alert at 1.5 km repeating at 1 km / 500 m / 300 m.

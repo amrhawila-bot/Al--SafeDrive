@@ -158,7 +158,7 @@ class _RadarAlertsState extends State<RadarAlerts> {
     };
     return '$prefix على بعد $meters متر'
         '${speed == null ? '' : ' — السرعة المسجلة $speed'}'
-        '${_position == null ? '' : ' · سرعتك ${(_position!.speed * 3.6).clamp(0, 300).round()} كم/س'}';
+        '${_position == null ? '' : ' · سرعتك ${(_position!.speed * 3.6).clamp(0, 300).round()} كم/س · دقة GPS ±${_position!.accuracy.round()} متر'}';
   }
 
   @override
@@ -187,7 +187,7 @@ class _RadarAlertsState extends State<RadarAlerts> {
         const SizedBox(height: 6),
         const Text(
           'البيانات من OpenStreetMap © المساهمين (ODbL) وبتتحفظ على جهازك للعمل دون اتصال. '
-          'التغطية مجتمعية وممكن تكون ناقصة أو قديمة — التزم دايمًا بلافتات الطريق وحد السرعة.',
+          'التغطية مجتمعية وممكن تكون ناقصة أو قديمة، ودقة GPS ممكن تقدّم أو تأخّر التنبيه بعشرات الأمتار — التزم دايمًا بلافتات الطريق وحد السرعة.',
           style: TextStyle(color: SdColors.muted, fontSize: 12, height: 1.6),
         ),
       ]),

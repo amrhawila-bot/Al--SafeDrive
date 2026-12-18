@@ -65,7 +65,6 @@ class _DriverMonitorState extends State<DriverMonitor> {
       _detector = FaceDetector(
           options: FaceDetectorOptions(
         enableClassification: true,
-        enableLandmarks: true,
         performanceMode: FaceDetectorMode.accurate,
         enableContours: true,
         minFaceSize: 0.08,
@@ -122,9 +121,10 @@ class _DriverMonitorState extends State<DriverMonitor> {
     final input = _input(image);
     if (input == null) {
       _frames++;
-      if (mounted)
+      if (mounted) {
         setState(() => _diag =
             'تشخيص: إطار غير مدعوم (${image.format.group} · raw=${image.format.raw} · planes=${image.planes.length} · ${image.width}×${image.height}) — المراقبة مش شغالة على الصيغة دي');
+      }
       return;
     }
     _busy = true;
@@ -250,27 +250,34 @@ class _DriverMonitorState extends State<DriverMonitor> {
                 child: Text(_status, textAlign: TextAlign.center)),
       ),
       const SizedBox(height: 12),
-      AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          color: danger
-              ? SdColors.danger.withOpacity(.22)
-              : SdColors.surface.withOpacity(.85),
-          border: Border.all(color: danger ? SdColors.danger : Colors.white24),
+      Semantics(
+        liveRegion: true,
+        label: _alertText,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            color: danger
+                ? SdColors.danger.withOpacity(.22)
+                : SdColors.surface.withOpacity(.85),
+            border:
+                Border.all(color: danger ? SdColors.danger : Colors.white24),
+          ),
+          child: Row(children: [
+            Icon(
+                danger ? Icons.warning_amber_rounded : Icons.visibility_rounded,
+                color: danger ? SdColors.danger : SdColors.teal,
+                size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text(_alertText,
+                    style: TextStyle(
+                        fontSize: danger ? 19 : 15,
+                        fontWeight: FontWeight.w900,
+                        color: danger ? Colors.white : SdColors.text))),
+          ]),
         ),
-        child: Row(children: [
-          Icon(danger ? Icons.warning_amber_rounded : Icons.visibility_rounded,
-              color: danger ? SdColors.danger : SdColors.teal, size: 30),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Text(_alertText,
-                  style: TextStyle(
-                      fontSize: danger ? 19 : 15,
-                      fontWeight: FontWeight.w900,
-                      color: danger ? Colors.white : SdColors.text))),
-        ]),
       ),
       const SizedBox(height: 8),
       Text(_diag,

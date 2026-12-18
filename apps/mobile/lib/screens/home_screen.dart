@@ -84,8 +84,8 @@ class HomeScreen extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topRight, end: Alignment.bottomLeft,
             colors: [Color(0xFF0E2A3F), Color(0xFF0A1B2E), Color(0xFF071222)]),
-          border: Border.all(color: SdColors.teal.withOpacity(.28)),
-          boxShadow: [BoxShadow(color: SdColors.teal.withOpacity(.16),
+          border: Border.all(color: SdColors.teal.withValues(alpha: .28)),
+          boxShadow: [BoxShadow(color: SdColors.teal.withValues(alpha: .16),
               blurRadius: 36, offset: const Offset(0, 18))],
         ),
         child: Stack(children: [
@@ -93,7 +93,7 @@ class HomeScreen extends StatelessWidget {
           Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              colors: [Colors.transparent, const Color(0xFF071222).withOpacity(.55)]),
+              colors: [Colors.transparent, const Color(0xFF071222).withValues(alpha: .55)]),
           ))),
           Padding(
             padding: const EdgeInsets.all(26),
@@ -172,9 +172,9 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(.07),
+          color: Colors.white.withValues(alpha: .07),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.white.withOpacity(.12))),
+          border: Border.all(color: Colors.white.withValues(alpha: .12))),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: dot ? 9 : 16,
               color: dot ? const Color(0xFF34D399) : SdColors.teal),

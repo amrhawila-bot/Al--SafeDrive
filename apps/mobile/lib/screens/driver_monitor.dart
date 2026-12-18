@@ -133,7 +133,7 @@ class _DriverMonitorState extends State<DriverMonitor> {
         eyeOpen: eyeOpen, headX: headX, headY: headY,
       );
       if (!mounted) return;
-      if (alert != _alert) setState(() => _alert = alert);
+      if (alert != _alert) { setState(() => _alert = alert); }
       if (alert != MonitorAlert.none) _warn();
     } catch (_) {
       // A single bad frame must never crash the trip.
@@ -145,7 +145,7 @@ class _DriverMonitorState extends State<DriverMonitor> {
   void _warn() {
     final now = DateTime.now();
     if (_lastBeep != null &&
-        now.difference(_lastBeep!) < const Duration(seconds: 2)) return;
+        now.difference(_lastBeep!) < const Duration(seconds: 2)) { return; }
     _lastBeep = now;
     SystemSound.play(SystemSoundType.alert);
     HapticFeedback.heavyImpact();
@@ -194,8 +194,8 @@ class _DriverMonitorState extends State<DriverMonitor> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           color: danger
-              ? SdColors.danger.withOpacity(.22)
-              : SdColors.surface.withOpacity(.85),
+              ? SdColors.danger.withValues(alpha: .22)
+              : SdColors.surface.withValues(alpha: .85),
           border: Border.all(
               color: danger ? SdColors.danger : Colors.white24),
         ),

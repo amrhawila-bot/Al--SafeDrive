@@ -8,11 +8,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('SafeDrive AI'), findsOneWidget);
     expect(find.text('ابدأ رحلتك الآن'), findsOneWidget);
+    final dir = Directionality.of(
+        tester.element(find.text('ابدأ رحلتك الآن')));
+    await tester.scrollUntilVisible(find.text('خدمات السلامة'), 220);
     expect(find.text('خدمات السلامة'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('حالة الحساسات'), 220);
     expect(find.text('حالة الحساسات'), findsOneWidget);
-    final dir = Directionality.of(
-        tester.element(find.text('ابدأ رحلتك الآن')));
     expect(dir, TextDirection.rtl);
   });
 }

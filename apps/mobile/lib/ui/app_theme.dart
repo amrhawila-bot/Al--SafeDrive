@@ -55,12 +55,12 @@ ThemeData safeDriveTheme() {
       titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w800,
           color: SdColors.text, fontFamilyFallback: fonts),
     ),
-    cardTheme: CardTheme(
-      color: SdColors.surface.withOpacity(.82),
+    cardTheme: CardThemeData(
+      color: SdColors.surface.withValues(alpha: .82),
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: Colors.white.withOpacity(.08)),
+        side: BorderSide(color: Colors.white.withValues(alpha: .08)),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -82,7 +82,7 @@ ThemeData safeDriveTheme() {
       filled: true,
       fillColor: SdColors.surface,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: Colors.white.withOpacity(.1))),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: .1))),
     ),
   );
 }
@@ -109,7 +109,7 @@ class SdBackground extends StatelessWidget {
         width: size, height: size,
         decoration: BoxDecoration(shape: BoxShape.circle,
             gradient: RadialGradient(colors: [
-              c.withOpacity(.20), c.withOpacity(0)])),
+              c.withValues(alpha: .20), c.withValues(alpha: 0)])),
       );
 }
 
@@ -141,13 +141,13 @@ class SdCard extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topRight, end: Alignment.bottomLeft,
                 colors: [
-                  Colors.white.withOpacity(.10),
-                  SdColors.surface.withOpacity(.72),
-                  const Color(0xFF0A1728).withOpacity(.88),
+                  Colors.white.withValues(alpha: .10),
+                  SdColors.surface.withValues(alpha: .72),
+                  const Color(0xFF0A1728).withValues(alpha: .88),
                 ]),
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: Colors.white.withOpacity(.14)),
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(.38),
+              border: Border.all(color: Colors.white.withValues(alpha: .14)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .38),
                   blurRadius: 32, offset: const Offset(0, 16))],
             ),
             child: child,
@@ -166,8 +166,8 @@ class SdIconBadge extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           gradient: LinearGradient(colors: [
-            color.withOpacity(.28), color.withOpacity(.10)]),
-          border: Border.all(color: color.withOpacity(.35)),
+            color.withValues(alpha: .28), color.withValues(alpha: .10)]),
+          border: Border.all(color: color.withValues(alpha: .35)),
         ),
         child: Icon(icon, color: color, size: 27),
       );
@@ -201,9 +201,9 @@ class RoadArtPainter extends CustomPainter {
       ..lineTo(size.width * .56, size.height * .18)
       ..quadraticBezierTo(size.width * .58, size.height * .55, size.width * .72, size.height)
       ..close();
-    canvas.drawPath(road, Paint()..color = Colors.white.withOpacity(.07));
+    canvas.drawPath(road, Paint()..color = Colors.white.withValues(alpha: .07));
     final dash = Paint()
-      ..color = SdColors.amber.withOpacity(.85)
+      ..color = SdColors.amber.withValues(alpha: .85)
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i < 5; i++) {
@@ -215,11 +215,11 @@ class RoadArtPainter extends CustomPainter {
     final ring = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
-      ..color = SdColors.teal.withOpacity(.45);
+      ..color = SdColors.teal.withValues(alpha: .45);
     canvas.drawCircle(Offset(size.width * .52, size.height * .34),
         size.height * .24, ring);
     canvas.drawCircle(Offset(size.width * .52, size.height * .34),
-        size.height * .34, ring..color = SdColors.cyan.withOpacity(.22));
+        size.height * .34, ring..color = SdColors.cyan.withValues(alpha: .22));
   }
 
   @override
@@ -265,7 +265,7 @@ class _GaugePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 11
       ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withOpacity(.10);
+      ..color = Colors.white.withValues(alpha: .10);
     canvas.drawArc(rect.deflate(8), math.pi * .75, math.pi * 1.5, false, track);
     final arc = Paint()
       ..style = PaintingStyle.stroke
@@ -283,7 +283,7 @@ class _GaugePainter extends CustomPainter {
       final p1 = c + Offset(math.cos(a), math.sin(a)) * (size.width / 2 - 20);
       final p2 = c + Offset(math.cos(a), math.sin(a)) * (size.width / 2 - 15);
       canvas.drawLine(p1, p2, Paint()
-        ..color = Colors.white.withOpacity(.35)..strokeWidth = 1.6);
+        ..color = Colors.white.withValues(alpha: .35)..strokeWidth = 1.6);
     }
   }
   @override
@@ -296,7 +296,7 @@ class CarRoadArtPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     // stars
-    final star = Paint()..color = Colors.white.withOpacity(.55);
+    final star = Paint()..color = Colors.white.withValues(alpha: .55);
     for (var i = 0; i < 42; i++) {
       final x = (i * 73 % 100) / 100 * w;
       final y = (i * 37 % 42) / 100 * h;
@@ -304,11 +304,11 @@ class CarRoadArtPainter extends CustomPainter {
     }
     // moon glow
     canvas.drawCircle(Offset(w * .84, h * .16), 34,
-        Paint()..color = SdColors.cyan.withOpacity(.16));
+        Paint()..color = SdColors.cyan.withValues(alpha: .16));
     canvas.drawCircle(Offset(w * .84, h * .16), 17,
-        Paint()..color = const Color(0xFFE8F6FF).withOpacity(.9));
+        Paint()..color = const Color(0xFFE8F6FF).withValues(alpha: .9));
     // distant skyline
-    final sky = Paint()..color = const Color(0xFF0D2138).withOpacity(.85);
+    final sky = Paint()..color = const Color(0xFF0D2138).withValues(alpha: .85);
     for (var i = 0; i < 9; i++) {
       final bw = w / 9;
       final bh = h * (.10 + (i % 4) * .035);
@@ -320,7 +320,7 @@ class CarRoadArtPainter extends CustomPainter {
       ..lineTo(w * .62, h * .58)..lineTo(w * .98, h)..close();
     canvas.drawPath(road, Paint()..color = const Color(0xFF0A1424));
     final edge = Paint()
-      ..color = SdColors.teal.withOpacity(.75)..strokeWidth = 2.4;
+      ..color = SdColors.teal.withValues(alpha: .75)..strokeWidth = 2.4;
     canvas.drawLine(Offset(w * .06, h), Offset(w * .40, h * .58), edge);
     canvas.drawLine(Offset(w * .98, h), Offset(w * .62, h * .58), edge);
     final dash = Paint()
@@ -332,7 +332,7 @@ class CarRoadArtPainter extends CustomPainter {
       canvas.drawLine(Offset(w * .51, y), Offset(w * .51, y + 6 + t * 16), dash);
     }
     // headlight beams
-    final beam = Paint()..color = SdColors.amber.withOpacity(.13);
+    final beam = Paint()..color = SdColors.amber.withValues(alpha: .13);
     canvas.drawPath(Path()
       ..moveTo(w * .34, h * .80)..lineTo(w * .10, h)
       ..lineTo(w * .40, h)..close(), beam);
@@ -357,13 +357,13 @@ class CarRoadArtPainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(w * .28, h * .58, w * .46, h * .32)));
     canvas.drawPath(car, Paint()
       ..style = PaintingStyle.stroke..strokeWidth = 1.8
-      ..color = SdColors.teal.withOpacity(.65));
+      ..color = SdColors.teal.withValues(alpha: .65));
     // rear window
     final win = Path()
       ..moveTo(w * .40, h * .70)
       ..quadraticBezierTo(w * .44, h * .61, w * .51, h * .61)
       ..quadraticBezierTo(w * .58, h * .61, w * .62, h * .70)..close();
-    canvas.drawPath(win, Paint()..color = SdColors.cyan.withOpacity(.30));
+    canvas.drawPath(win, Paint()..color = SdColors.cyan.withValues(alpha: .30));
     // tail lights + plate + wheels
     final tail = Paint()..color = const Color(0xFFFF4D5E);
     canvas.drawRRect(RRect.fromRectAndRadius(
@@ -375,7 +375,7 @@ class CarRoadArtPainter extends CustomPainter {
     canvas.drawRRect(RRect.fromRectAndRadius(
         Rect.fromLTWH(w * .46, h * .80, w * .10, h * .045),
         const Radius.circular(4)),
-        Paint()..color = Colors.white.withOpacity(.88));
+        Paint()..color = Colors.white.withValues(alpha: .88));
     final wheel = Paint()..color = const Color(0xFF02060D);
     canvas.drawCircle(Offset(w * .34, h * .90), w * .045, wheel);
     canvas.drawCircle(Offset(w * .68, h * .90), w * .045, wheel);

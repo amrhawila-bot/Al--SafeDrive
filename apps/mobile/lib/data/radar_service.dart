@@ -71,6 +71,19 @@ class RadarService {
     return (lastStatus, '');
   }
 
+  /// Overpass/mirrors can return HTTP 200 with an HTML/XML error
+  /// page (rate-limit or maintenance). Decoding that as JSON threw
+  /// FormatException and previously killed the whole location flow
+  /// on device, so a non-JSON body is now just "no fresh data".
+  static Map<dynamic, dynamic>? decodeOverpassBody(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<RadarFetchResult> loadCached() async {
     try {
       final file = await _cacheFile(_cacheName);
@@ -112,9 +125,16 @@ out body;
               ? 'مفيش اتصال لتحديث الرادار — بنستخدم آخر بيانات محفوظة'
               : 'تعذر تحديث بيانات الرادار ($status) — بنستخدم آخر بيانات محفوظة');
     }
-    final decoded = jsonDecode(body);
-    final cameras =
-        decoded is Map ? parseOverpassCameras(decoded) : const <SpeedCamera>[];
+    final decoded = decodeOverpassBody(body);
+    if (decoded == null) {
+      final cached = await loadCached();
+      return RadarFetchResult(cached.cameras,
+          fromCache: cached.cameras.isNotEmpty,
+          fetchedAt: cached.fetchedAt,
+          error:
+              'الموقع شغال، لكن تحديث بيانات الرادار رجع بصيغة غير صالحة — بنستخدم آخر بيانات محفوظة');
+    }
+    final cameras = parseOverpassCameras(decoded);
     final now = DateTime.now().toUtc();
     try {
       final file = await _cacheFile(_cacheName);
@@ -172,9 +192,16 @@ out body;
           fetchedAt: cached.fetchedAt,
           error: 'تعذر تحديث بيانات الحفر والمطبات — بنستخدم آخر بيانات محفوظة');
     }
-    final decoded = jsonDecode(body);
-    final hazards =
-        decoded is Map ? parseOverpassHazards(decoded) : const <RoadHazard>[];
+    final decoded = decodeOverpassBody(body);
+    if (decoded == null) {
+      final cached = await loadCachedHazards();
+      return HazardFetchResult(cached.hazards,
+          fromCache: cached.hazards.isNotEmpty,
+          fetchedAt: cached.fetchedAt,
+          error:
+              'الموقع شغال، لكن تحديث بيانات الحفر رجع بصيغة غير صالحة — بنستخدم آخر بيانات محفوظة');
+    }
+    final hazards = parseOverpassHazards(decoded);
     final now = DateTime.now().toUtc();
     try {
       final file = await _cacheFile(_hazardCacheName);

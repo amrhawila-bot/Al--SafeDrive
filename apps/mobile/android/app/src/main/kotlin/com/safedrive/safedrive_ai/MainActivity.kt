@@ -1,6 +1,8 @@
 package com.safedrive.safedrive_ai
 
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.util.Rational
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -27,6 +29,30 @@ class MainActivity : FlutterFragmentActivity() {
     private val healthManager by lazy { HealthConnectManager(applicationContext) }
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingPickResult: MethodChannel.Result? = null
+    @Volatile private var tripActiveForPip = false
+
+    private fun enterPip(): Boolean {
+        if (Build.VERSION.SDK_INT < 26 || isInPictureInPictureMode) {
+            return isInPictureInPictureMode
+        }
+        return try {
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(9, 16))
+            if (Build.VERSION.SDK_INT >= 31) {
+                params.setAutoEnterEnabled(tripActiveForPip)
+            }
+            enterPictureInPictureMode(params.build())
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Leaving the app during a trip shrinks SafeDrive to a
+        // visible camera window instead of ending monitoring.
+        if (tripActiveForPip) enterPip()
+    }
 
     // Pick a custom alert sound from the phone's files. The file is
     // copied into app-private storage so it survives restarts and
@@ -130,6 +156,12 @@ class MainActivity : FlutterFragmentActivity() {
                         TripForegroundService.stop(this)
                         result.success(true)
                     }
+                    "setTripActive" -> {
+                        tripActiveForPip =
+                            call.argument<Boolean>("active") ?: false
+                        result.success(true)
+                    }
+                    "enterPip" -> result.success(enterPip())
                     else -> result.notImplemented()
                 }
             }
@@ -145,7 +177,9 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "speak" -> {
                         VoiceAlert.speak(
-                            this, call.argument<String>("text") ?: "")
+                            this,
+                            call.argument<String>("text") ?: "",
+                            call.argument<Boolean>("urgent") ?: false)
                         result.success(true)
                     }
                     "pickSound" -> {

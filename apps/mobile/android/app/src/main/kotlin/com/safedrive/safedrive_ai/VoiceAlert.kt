@@ -11,7 +11,7 @@ import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 /**
- * Loud Arabic voice alerts ("احذر، رادار بعد كيلو ونص") on the
+ * Loud Arabic voice alerts ("انتبه، في رادار بعد كيلو ونص") on the
  * ALARM stream, after the one alert tone. Overlaps are dropped:
  * if a phrase is speaking, a new one is ignored instead of
  * stacking. If Arabic TTS is unavailable on the device, the tone
@@ -23,12 +23,20 @@ object VoiceAlert {
     @Volatile private var speaking = false
     private val handler = Handler(Looper.getMainLooper())
 
-    fun speak(context: Context, text: String) {
-        // The one alert tone first, voice right after it.
+    fun speak(context: Context, text: String, urgent: Boolean = false) {
+        // Maximum alarm-stream volume is set in utter(); the one
+        // alert tone plays first. Urgent drowsiness speech
+        // interrupts a radar/hazard phrase and repeats once,
+        // because a sleeping driver needs words, not a beep.
         AlertTone.playAlert(context)
-        if (speaking) return
+        if (speaking && !urgent) return
+        if (urgent) {
+            try { tts?.stop() } catch (_: Exception) {}
+        }
         speaking = true
-        handler.postDelayed({ doSpeak(context, text) }, 1350)
+        val spoken = if (urgent) "$text. $text" else text
+        handler.postDelayed(
+            { doSpeak(context, spoken) }, if (urgent) 250L else 1350L)
     }
 
     private fun doSpeak(context: Context, text: String) {
@@ -50,7 +58,7 @@ object VoiceAlert {
                     created.setLanguage(
                         Locale.Builder().setLanguage("ar").build())
                 }
-                created.setSpeechRate(1.0f)
+                created.setSpeechRate(0.95f)
                 created.setPitch(1.0f)
                 ready = true
                 utter(appContext, created, text)

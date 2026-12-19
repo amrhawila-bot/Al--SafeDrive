@@ -72,6 +72,10 @@ class _DriverMonitorState extends State<DriverMonitor> {
               ? ImageFormatGroup.yuv420
               : ImageFormatGroup.bgra8888);
       await _cam!.initialize();
+      try {
+        await _cam!.setExposureMode(ExposureMode.auto);
+        await _cam!.setFocusMode(FocusMode.auto);
+      } catch (_) {}
       _detector = FaceDetector(
           options: FaceDetectorOptions(
         enableClassification: true,
@@ -198,11 +202,11 @@ class _DriverMonitorState extends State<DriverMonitor> {
         // Both eyes must be measured; one missing/noisy eye means
         // unknown state, not "closed".
         final eyes = (l != null && r != null) ? [l, r] : <double>[];
-        // Average both eyes: taking the minimum let one noisy eye
-        // (glasses glare, shadow) fake a closed-eye alert.
+        // More-open eye = awake evidence: sleep closes both,
+        // glare/shadow often ruins only one.
         final probability = eyes.isEmpty
             ? null
-            : eyes.reduce((a, b) => a + b) / eyes.length;
+            : eyes.reduce((a, b) => a > b ? a : b);
         final contourRatios = <double>[];
         for (final type in [
           FaceContourType.leftEye,
@@ -282,7 +286,7 @@ class _DriverMonitorState extends State<DriverMonitor> {
     final cooldown = switch (_alert) {
       MonitorAlert.eyesClosed ||
       MonitorAlert.headDown =>
-        const Duration(seconds: 4),
+        const Duration(seconds: 7),
       MonitorAlert.headTurned => const Duration(seconds: 20),
       MonitorAlert.noFace => const Duration(seconds: 30),
       MonitorAlert.none => Duration.zero,
@@ -291,12 +295,18 @@ class _DriverMonitorState extends State<DriverMonitor> {
     final last = _lastWarnAt[_alert];
     if (last != null && now.difference(last) < cooldown) return;
     _lastWarnAt[_alert] = now;
-    TripService.beep();
+    if (_alert == MonitorAlert.eyesClosed) {
+      TripService.speak('اصحى واركن على جنب', urgent: true);
+    } else if (_alert == MonitorAlert.headDown) {
+      TripService.speak('انتبه، راسك نازلة، ركز في الطريق', urgent: true);
+    } else {
+      TripService.beep();
+    }
     HapticFeedback.vibrate();
   }
 
   String get _alertText => switch (_alert) {
-        MonitorAlert.eyesClosed => 'اصحى! عينيك مقفولة — اقف في مكان آمن',
+        MonitorAlert.eyesClosed => 'اصحى واركن على جنب',
         MonitorAlert.headDown => 'انتبه! راسك نازلة — ركّز في الطريق',
         MonitorAlert.headTurned => 'انتبه! بص قدامك على الطريق',
         MonitorAlert.noFace => 'مش شايفين وجهك — عدّل الكاميرا',
@@ -460,6 +470,28 @@ class _DriverMonitorState extends State<DriverMonitor> {
       ),
       const SizedBox(height: 12),
       _indicators(),
+      const SizedBox(height: 8),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          OutlinedButton.icon(
+            onPressed: () {
+              _monitor.resetCalibration();
+              setState(() => _diag =
+                  'بنعاير الإضاءة… خلي عينيك مفتوحة وباصص قدامك ثواني');
+            },
+            icon: const Icon(Icons.light_mode_rounded),
+            label: const Text('معايرة الإضاءة'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => TripService.enterPictureInPicture(),
+            icon: const Icon(Icons.picture_in_picture_alt_rounded),
+            label: const Text('تصغير الكاميرا'),
+          ),
+        ],
+      ),
       const SizedBox(height: 8),
       Text(_diag,
           textAlign: TextAlign.center,

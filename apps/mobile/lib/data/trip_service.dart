@@ -93,10 +93,29 @@ class TripService {
 
   /// Arabic voice alert (loud, alarm stream) after the one alert
   /// tone. Native side drops overlaps so phrases never stack.
-  static Future<void> speak(String text) async {
+  static Future<void> speak(String text, {bool urgent = false}) async {
     if (!_android) return;
     try {
-      await _alertChannel.invokeMethod('speak', {'text': text});
+      await _alertChannel
+          .invokeMethod('speak', {'text': text, 'urgent': urgent});
+    } catch (_) {}
+  }
+
+  /// Visible PiP window keeps camera monitoring on screen when
+  /// leaving the app; Android does not guarantee hidden camera.
+  static Future<bool> enterPictureInPicture() async {
+    if (!_android) return false;
+    try {
+      return await _channel.invokeMethod<bool>('enterPip') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> setTripActiveForPip(bool active) async {
+    if (!_android) return;
+    try {
+      await _channel.invokeMethod('setTripActive', {'active': active});
     } catch (_) {}
   }
 

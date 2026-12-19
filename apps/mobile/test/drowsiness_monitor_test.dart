@@ -31,6 +31,24 @@ void main() {
     expect(feed(m, 14000, 80, 0.7), MonitorAlert.none);
   });
 
+  test('lighting dip with eyes open does not fake sleep', () {
+    final m = DrowsinessMonitor();
+    feed(m, 0, 24, 0.96); // bright-light open baseline
+    // Glare/shadow drags the open-eye reading to 0.35 and holds it.
+    expect(feed(m, 3000, 80, 0.35), MonitorAlert.none);
+    expect(m.effectiveClosedThreshold, lessThanOrEqualTo(0.30));
+  });
+
+  test('recalibration after lighting change suppresses eye alert', () {
+    final m = DrowsinessMonitor();
+    feed(m, 0, 24, 0.96);
+    m.resetCalibration();
+    expect(m.isCalibrating, isTrue);
+    expect(feed(m, 3000, 24, 0.45), MonitorAlert.none);
+    expect(m.isCalibrating, isFalse);
+    expect(feed(m, 7000, 80, 0.45), MonitorAlert.none);
+  });
+
   test('unknown eye state never alerts', () {
     final m = DrowsinessMonitor();
     feed(m, 0, 24, 0.9);

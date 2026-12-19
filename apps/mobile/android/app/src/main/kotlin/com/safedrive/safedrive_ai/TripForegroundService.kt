@@ -181,7 +181,7 @@ class TripForegroundService : Service(), LocationListener {
                 1000 -> "كيلو"
                 else -> "$bandMeters متر"
             }
-            VoiceAlert.speak(this, "احذر، رادار بعد $distance")
+            VoiceAlert.speak(this, "انتبه، في رادار بعد $distance")
         } catch (_: Exception) {
         }
         try {

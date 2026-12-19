@@ -99,7 +99,7 @@ class _RadarAlertsState extends State<RadarAlerts> {
       ).listen(_onPosition, onError: (Object e) {
         if (mounted) {
           setState(() => _status =
-              'الموقع وقف أثناء التتبع (${e.runtimeType}). اتأكد إن GPS شغال ودوس إعادة المحاولة.');
+              'الموقع وقف أثناء التتبع. اتأكد إن GPS شغال ودوس إعادة المحاولة.');
         }
       });
       if (mounted) {
@@ -132,7 +132,7 @@ class _RadarAlertsState extends State<RadarAlerts> {
         setState(() {
           _gateState = LocationGateState.error;
           _status =
-              'تعذر تشغيل الموقع (${e.runtimeType}). دوس إعادة المحاولة، ولو استمر افتح إعدادات التطبيق وفعّل الموقع الدقيق.';
+              'تعذر تشغيل الموقع. دوس إعادة المحاولة، ولو استمر افتح إعدادات التطبيق وفعّل الموقع الدقيق.';
         });
       }
     } finally {
@@ -148,8 +148,14 @@ class _RadarAlertsState extends State<RadarAlerts> {
     final stale = _lastFetchAt == null ||
         DateTime.now().difference(_lastFetchAt!) > const Duration(hours: 6);
     if (!force && moved < 5000 && !stale) return;
-    final result =
-        await _service.fetchAround(position.latitude, position.longitude);
+    RadarFetchResult result;
+    try {
+      result =
+          await _service.fetchAround(position.latitude, position.longitude);
+    } catch (_) {
+      result = const RadarFetchResult([],
+          error: 'الموقع شغال، لكن تحديث بيانات الرادار فشل — هنحاول تاني تلقائيًا');
+    }
     _fetchLat = position.latitude;
     _fetchLon = position.longitude;
     _lastFetchAt = DateTime.now();

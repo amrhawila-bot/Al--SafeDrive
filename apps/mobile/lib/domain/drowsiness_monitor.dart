@@ -36,10 +36,24 @@ class DrowsinessMonitor {
   double get effectiveClosedThreshold {
     final b = _baseline;
     if (b == null) return closedThreshold;
-    final adapted = b * 0.55;
+    // Lighting/glare can drag an OPEN eye from 0.96 toward 0.35;
+    // a truly closed eye reads near zero. Cap at 0.30 so a
+    // lighting dip alone cannot fake sleep.
+    final adapted = (b * 0.45).clamp(0.12, 0.30);
     return adapted < closedThreshold ? adapted : closedThreshold;
   }
   DateTime? _lastNow;
+  double? get baseline => _baseline;
+
+  /// Re-run open-eye calibration after a lighting change. No eye
+  /// alert fires while calibrating.
+  void resetCalibration() {
+    _calibration.clear();
+    _baseline = null;
+    _smoothedEye = null;
+    _closedSince = _openSince = null;
+    _closedSamples = _openSamples = 0;
+  }
 
   /// 0..1 progress toward the eyes-closed alert (for live UI).
   double get closedProgress {
@@ -49,8 +63,8 @@ class DrowsinessMonitor {
         .clamp(0.0, 1.0);
   }
   DrowsinessMonitor({
-    this.closedThreshold = 0.38,
-    this.closedFor = const Duration(milliseconds: 1200),
+    this.closedThreshold = 0.30,
+    this.closedFor = const Duration(milliseconds: 1600),
     this.headFor = const Duration(seconds: 3),
     this.noFaceFor = const Duration(seconds: 5),
   });

@@ -91,6 +91,7 @@ class _TripScreenState extends State<TripScreen> {
         _seatbelt.tripEnded();
         _seatbeltAlert = false;
         await TripService.stop();
+        await TripService.setTripActiveForPip(false);
         await _store.endTrip(_tripId!);
         if (mounted) {
           setState(() {
@@ -107,6 +108,7 @@ class _TripScreenState extends State<TripScreen> {
         // Foreground service: visible notification + background
         // radar/location alerts as far as Android allows.
         await TripService.start(cameras: _cameras);
+        await TripService.setTripActiveForPip(true);
         if (mounted) {
           setState(() {
             _tripId = id;

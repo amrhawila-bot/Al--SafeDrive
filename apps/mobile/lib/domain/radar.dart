@@ -130,7 +130,7 @@ String spokenDistance(int meters) => switch (meters) {
 /// Voice alert phrases with distance, spoken at the existing
 /// alert bands (radar 1500/1000/500/300, hazards 2000/1000/500/200).
 String radarVoiceAlert(int bandMeters) =>
-    'احذر، رادار بعد ${spokenDistance(bandMeters)}';
+    'انتبه، في رادار بعد ${spokenDistance(bandMeters)}';
 
 String hazardVoiceAlert(String kind, int bandMeters) =>
-    'احذر، ${kind == 'pothole' ? 'حفرة' : 'مطب'} بعد ${spokenDistance(bandMeters)}';
+    'انتبه، في ${kind == 'pothole' ? 'حفرة' : 'مطب'} بعد ${spokenDistance(bandMeters)}';

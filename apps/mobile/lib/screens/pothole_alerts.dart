@@ -121,7 +121,7 @@ class _PotholeAlertsState extends State<PotholeAlerts> {
       ).listen(_onPosition, onError: (Object e) {
         if (mounted) {
           setState(() => _status =
-              'الموقع وقف أثناء تتبع الحفر (${e.runtimeType}). اتأكد إن GPS شغال.');
+              'الموقع وقف أثناء تتبع الحفر. اتأكد إن GPS شغال.');
         }
       });
       if (mounted) {
@@ -131,7 +131,7 @@ class _PotholeAlertsState extends State<PotholeAlerts> {
     } catch (e) {
       if (mounted) {
         setState(() => _status =
-            'تعذر تشغيل الموقع لتنبيهات الحفر (${e.runtimeType}).');
+            'تعذر تشغيل الموقع لتنبيهات الحفر. اتأكد إن GPS والموقع الدقيق شغالين.');
       }
     }
   }
@@ -144,8 +144,14 @@ class _PotholeAlertsState extends State<PotholeAlerts> {
     final stale = _lastFetchAt == null ||
         DateTime.now().difference(_lastFetchAt!) > const Duration(hours: 6);
     if (moved < 5000 && !stale) return;
-    final result =
-        await _service.fetchHazardsAround(position.latitude, position.longitude);
+    HazardFetchResult result;
+    try {
+      result = await _service.fetchHazardsAround(
+          position.latitude, position.longitude);
+    } catch (_) {
+      result = const HazardFetchResult([],
+          error: 'الموقع شغال، لكن تحديث بيانات الحفر فشل — هنحاول تاني تلقائيًا');
+    }
     _fetchLat = position.latitude;
     _fetchLon = position.longitude;
     _lastFetchAt = DateTime.now();

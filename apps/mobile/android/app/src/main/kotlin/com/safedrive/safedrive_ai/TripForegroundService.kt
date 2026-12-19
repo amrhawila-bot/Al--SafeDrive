@@ -156,7 +156,7 @@ class TripForegroundService : Service(), LocationListener {
             val newBand = alertedId != camera.id || alertedBand == null ||
                 band < (alertedBand ?: Int.MAX_VALUE)
             // Audible only while driving with a decent fix.
-            val speedKmh = if (location.hasSpeed()) location.speed * 3.6 else 0f
+            val speedKmh = if (location.hasSpeed()) location.speed * 3.6f else 0f
             val audible = speedKmh >= 15 && location.accuracy <= 60
             if (audible && (newBand || now - lastAlertAt > 180_000)) {
                 alertedId = camera.id

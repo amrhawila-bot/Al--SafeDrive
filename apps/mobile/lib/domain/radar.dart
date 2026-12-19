@@ -118,3 +118,19 @@ List<SpeedCamera> parseOverpassCameras(Map<dynamic, dynamic> json) {
   }
   return cameras;
 }
+
+/// Arabic spoken distance, Google-Maps style: "كيلو ونص", "500 متر".
+String spokenDistance(int meters) => switch (meters) {
+      2000 => 'كيلوين',
+      1500 => 'كيلو ونص',
+      1000 => 'كيلو',
+      _ => '$meters متر',
+    };
+
+/// Voice alert phrases with distance, spoken at the existing
+/// alert bands (radar 1500/1000/500/300, hazards 2000/1000/500/200).
+String radarVoiceAlert(int bandMeters) =>
+    'احذر، رادار بعد ${spokenDistance(bandMeters)}';
+
+String hazardVoiceAlert(String kind, int bandMeters) =>
+    'احذر، ${kind == 'pothole' ? 'حفرة' : 'مطب'} بعد ${spokenDistance(bandMeters)}';

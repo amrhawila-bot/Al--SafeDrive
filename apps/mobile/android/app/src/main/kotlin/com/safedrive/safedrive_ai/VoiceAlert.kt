@@ -1,0 +1,112 @@
+package com.safedrive.safedrive_ai
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
+
+/**
+ * Loud Arabic voice alerts ("احذر، رادار بعد كيلو ونص") on the
+ * ALARM stream, after the one alert tone. Overlaps are dropped:
+ * if a phrase is speaking, a new one is ignored instead of
+ * stacking. If Arabic TTS is unavailable on the device, the tone
+ * alone still fires (honest fallback, no fake voice claim).
+ */
+object VoiceAlert {
+    private var tts: TextToSpeech? = null
+    private var ready = false
+    @Volatile private var speaking = false
+    private val handler = Handler(Looper.getMainLooper())
+
+    fun speak(context: Context, text: String) {
+        // The one alert tone first, voice right after it.
+        AlertTone.playAlert(context)
+        if (speaking) return
+        speaking = true
+        handler.postDelayed({ doSpeak(context, text) }, 1350)
+    }
+
+    private fun doSpeak(context: Context, text: String) {
+        val appContext = context.applicationContext
+        val engine = tts
+        if (engine != null && ready) {
+            utter(appContext, engine, text)
+            return
+        }
+        var created: TextToSpeech? = null
+        created = TextToSpeech(appContext) { status ->
+            if (status == TextToSpeech.SUCCESS && created != null) {
+                val arabicEgypt = Locale("ar", "EG")
+                val result = created.setLanguage(arabicEgypt)
+                if (result == TextToSpeech.LANG_MISSING_DATA ||
+                    result == TextToSpeech.LANG_NOT_SUPPORTED
+                ) {
+                    created.setLanguage(Locale("ar"))
+                }
+                created.setSpeechRate(1.0f)
+                created.setPitch(1.0f)
+                tts = created
+                ready = true
+                utter(appContext, created, text)
+            } else {
+                speaking = false
+            }
+        }
+    }
+
+    private fun utter(context: Context, engine: TextToSpeech, text: String) {
+        val audioManager =
+            context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val previousVolume =
+            audioManager?.getStreamVolume(AudioManager.STREAM_ALARM)
+        try {
+            val maxVolume =
+                audioManager?.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            if (audioManager != null && maxVolume != null) {
+                audioManager.setStreamVolume(
+                    AudioManager.STREAM_ALARM, maxVolume, 0)
+            }
+            engine.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            engine.setOnUtteranceProgressListener(
+                object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { finish() }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(id: String?) { finish() }
+                    private fun finish() {
+                        if (audioManager != null && previousVolume != null) {
+                            try {
+                                audioManager.setStreamVolume(
+                                    AudioManager.STREAM_ALARM,
+                                    previousVolume, 0)
+                            } catch (_: Exception) {}
+                        }
+                        speaking = false
+                    }
+                }
+            )
+            val params = Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+                putInt(
+                    TextToSpeech.Engine.KEY_PARAM_STREAM,
+                    AudioManager.STREAM_ALARM
+                )
+            }
+            val result = engine.speak(
+                text, TextToSpeech.QUEUE_FLUSH, params, "safedrive-alert")
+            if (result != TextToSpeech.SUCCESS) speaking = false
+        } catch (_: Exception) {
+            speaking = false
+        }
+    }
+}

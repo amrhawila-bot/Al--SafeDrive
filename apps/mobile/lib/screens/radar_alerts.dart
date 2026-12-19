@@ -191,7 +191,7 @@ class _RadarAlertsState extends State<RadarAlerts> {
         _alertedCameraId = nearest.camera.id;
         _alertedBand = band;
         _lastBeep = now;
-        await TripService.beep();
+        await TripService.speak(radarVoiceAlert(band));
         await HapticFeedback.heavyImpact();
       }
     }

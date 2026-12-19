@@ -10,7 +10,7 @@ import '../data/location_gate.dart';
 import '../data/radar_service.dart';
 import '../data/trip_service.dart';
 import '../domain/pothole.dart';
-import '../domain/radar.dart' show haversineMeters;
+import '../domain/radar.dart' show haversineMeters, hazardVoiceAlert;
 import '../ui/app_theme.dart';
 
 /// Pothole/bump alerts:
@@ -170,14 +170,17 @@ class _PotholeAlertsState extends State<PotholeAlerts> {
           : 'بنراقب ${_hazards.length} حفرة/مطب مسجل حوالينك، التنبيه بيبدأ من ٢ كم.';
     });
     final band = potholeAlertBand(nearest?.distanceMeters);
-    if (band != null && nearest != null) {
+    final speedKmh = (position.speed * 3.6).clamp(0, 300);
+    final audible = speedKmh >= 15 && position.accuracy <= 60;
+    if (band != null && nearest != null && audible) {
       final newBand = _alertedId != nearest.hazard.id ||
           _alertedBand == null ||
           band < _alertedBand!;
       if (newBand) {
         _alertedId = nearest.hazard.id;
         _alertedBand = band;
-        await TripService.beep();
+        await TripService.speak(
+            hazardVoiceAlert(nearest.hazard.kind, band));
         await HapticFeedback.heavyImpact();
       }
     }

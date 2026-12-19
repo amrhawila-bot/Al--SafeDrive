@@ -60,4 +60,13 @@ void main() {
     expect(nearest!.camera.id, 2);
     expect(nearest.distanceMeters, closeTo(111, 3));
   });
+
+  test('Arabic voice alerts carry spoken distance', () {
+    expect(radarVoiceAlert(1500), 'احذر، رادار بعد كيلو ونص');
+    expect(radarVoiceAlert(1000), 'احذر، رادار بعد كيلو');
+    expect(radarVoiceAlert(500), 'احذر، رادار بعد 500 متر');
+    expect(radarVoiceAlert(300), 'احذر، رادار بعد 300 متر');
+    expect(hazardVoiceAlert('bump', 2000), 'احذر، مطب بعد كيلوين');
+    expect(hazardVoiceAlert('pothole', 500), 'احذر، حفرة بعد 500 متر');
+  });
 }

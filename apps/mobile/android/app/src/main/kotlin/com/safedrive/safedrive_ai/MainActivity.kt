@@ -143,6 +143,11 @@ class MainActivity : FlutterFragmentActivity() {
                         AlertTone.playAlert(this)
                         result.success(true)
                     }
+                    "speak" -> {
+                        VoiceAlert.speak(
+                            this, call.argument<String>("text") ?: "")
+                        result.success(true)
+                    }
                     "pickSound" -> {
                         pendingPickResult = result
                         soundPicker.launch(arrayOf("audio/*"))

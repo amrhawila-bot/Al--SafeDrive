@@ -155,11 +155,14 @@ class TripForegroundService : Service(), LocationListener {
             val now = System.currentTimeMillis()
             val newBand = alertedId != camera.id || alertedBand == null ||
                 band < (alertedBand ?: Int.MAX_VALUE)
-            if (newBand || now - lastAlertAt > 180_000) {
+            // Audible only while driving with a decent fix.
+            val speedKmh = if (location.hasSpeed()) location.speed * 3.6 else 0f
+            val audible = speedKmh >= 15 && location.accuracy <= 60
+            if (audible && (newBand || now - lastAlertAt > 180_000)) {
                 alertedId = camera.id
                 alertedBand = band
                 lastAlertAt = now
-                alert()
+                alert(band)
             }
         } else {
             updateNotification("الرحلة شغالة — أقرب رادار مسجل على بعد $meters متر")
@@ -171,9 +174,14 @@ class TripForegroundService : Service(), LocationListener {
     override fun onProviderEnabled(provider: String) {}
     override fun onProviderDisabled(provider: String) {}
 
-    private fun alert() {
+    private fun alert(bandMeters: Int) {
         try {
-            AlertTone.playAlert(this)
+            val distance = when (bandMeters) {
+                1500 -> "كيلو ونص"
+                1000 -> "كيلو"
+                else -> "$bandMeters متر"
+            }
+            VoiceAlert.speak(this, "احذر، رادار بعد $distance")
         } catch (_: Exception) {
         }
         try {

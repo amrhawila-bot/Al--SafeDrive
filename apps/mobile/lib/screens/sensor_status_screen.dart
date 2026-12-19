@@ -142,13 +142,44 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
                 label: const Text('افتح Samsung Health لتفعيل المزامنة'),
               ),
               const SizedBox(height: 12),
-              const SdCard(
-                  child: Text(
-                      'ربط ساعة سامسونج: ١) افتح Samsung Health على الموبايل وتأكد إن الساعة متزامنة. '
+              SdCard(
+                  child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('خطوات ربط الساعة (بالحالة الحقيقية)',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  const SizedBox(height: 10),
+                  _step('الساعة مقترنة ومتزامنة في Samsung Health',
+                      _readings.any((r) => r.looksLikeWatch)),
+                  _step('إذن Health Connect ممنوح لـ SafeDrive', granted),
+                  _step('قراءات وصلت فعليًا من Health Connect',
+                      _readings.isNotEmpty),
+                  _step('نبض قلب وصل (غالبًا من الساعة)',
+                      _readings.any((r) => r.type == 'heart_rate')),
+                  const SizedBox(height: 8),
+                  const Text(
+                      'الترتيب: ١) Samsung Health: تأكد إن الساعة متزامنة. '
                       '٢) Samsung Health ← الإعدادات ← Health Connect ← فعّل المزامنة واسمح بكل الأنواع. '
-                      '٣) ارجع هنا واضغط «اطلب الإذن» واسمح لـ SafeDrive AI. '
-                      '٤) لو لسه مفيش قراءات: الإعدادات ← التطبيقات ← Health Connect ← أذونات التطبيقات، '
-                      'وتأكد إن Samsung Health بيكتب وSafeDrive بيقرأ. الساعة نفسها ما بتتوصلش بالتطبيق مباشرة؛ البيانات بتيجي عن طريق Health Connect.')),
+                      '٣) هنا اضغط «ربط الساعة» واسمح بالإذن. '
+                      '٤) البس الساعة وخليها تقيس النبض، وبعدين حدّث. '
+                      'الساعة ما بتتوصلش بالتطبيق مباشرة؛ Android/Health Connect ما بيعرضش قائمة ساعات للاقتران جوه التطبيق، فالاقتران في Samsung Health والبيانات بتيجي عن طريق Health Connect — ومش هنقول «متصلة» إلا لما توصل قراءة جهازها ساعة فعليًا.',
+                      style: TextStyle(height: 1.6)),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _bridge.openHealthSettings(),
+                      icon: const Icon(Icons.health_and_safety_rounded),
+                      label: const Text('إعدادات Health Connect'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _refresh,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('تحديث الحالة'),
+                    ),
+                  ]),
+                ],
+              )),
               const SizedBox(height: 18),
               SdCard(
                   child: Column(
@@ -232,6 +263,20 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
             ]),
     );
   }
+
+  Widget _step(String label, bool done) => Padding(
+        padding: const EdgeInsets.only(bottom: 7),
+        child: Row(children: [
+          Icon(done ? Icons.check_circle_rounded : Icons.circle_outlined,
+              color: done ? SdColors.teal : SdColors.muted, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label)),
+          Text(done ? 'تم ✓' : 'لسه',
+              style: TextStyle(
+                  color: done ? SdColors.teal : SdColors.amber,
+                  fontWeight: FontWeight.w800)),
+        ]),
+      );
 
   Widget _tile(
           {required IconData icon,

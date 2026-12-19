@@ -91,6 +91,15 @@ class TripService {
     await SystemSound.play(SystemSoundType.alert);
   }
 
+  /// Arabic voice alert (loud, alarm stream) after the one alert
+  /// tone. Native side drops overlaps so phrases never stack.
+  static Future<void> speak(String text) async {
+    if (!_android) return;
+    try {
+      await _alertChannel.invokeMethod('speak', {'text': text});
+    } catch (_) {}
+  }
+
   static Future<void> resetSound() async {
     if (!_android) return;
     try {

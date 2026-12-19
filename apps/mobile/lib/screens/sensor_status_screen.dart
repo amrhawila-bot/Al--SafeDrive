@@ -128,6 +128,20 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
                     : 'ربط الساعة'),
               ),
               const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final opened = await _bridge.openSamsungHealth();
+                  if (!opened && mounted) {
+                    messenger.showSnackBar(const SnackBar(
+                        content: Text(
+                            'Samsung Health مش موجود على الجهاز ده')));
+                  }
+                },
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: const Text('افتح Samsung Health لتفعيل المزامنة'),
+              ),
+              const SizedBox(height: 12),
               const SdCard(
                   child: Text(
                       'ربط ساعة سامسونج: ١) افتح Samsung Health على الموبايل وتأكد إن الساعة متزامنة. '
@@ -171,6 +185,15 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
               Text('أحدث القراءات',
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 10),
+              if (granted &&
+                  !_readings.any((r) => r.type == 'heart_rate')) ...[
+                const SdCard(
+                    child: Text(
+                        'تشخيص: مفيش نبض قلب واصل من الساعة. ده غالبًا لأن مزامنة Samsung Health مع Health Connect مش مفعّلة لنوع نبض القلب، أو الساعة لسه ما زامنتش. '
+                        'فعّل كل الأنواع في Samsung Health ← الإعدادات ← Health Connect، والبس الساعة وخليها تقيس النبض، وبعدين ارجع وحدّث هنا.',
+                        style: TextStyle(height: 1.6, color: SdColors.amber))),
+                const SizedBox(height: 12),
+              ],
               if (_readings.isEmpty)
                 const SdCard(
                     child: Row(children: [
@@ -199,7 +222,7 @@ class _SensorStatusScreenState extends State<SensorStatusScreen> {
                   icon: Icons.directions_run_rounded,
                   color: const Color(0xFFA78BFA),
                   title: 'حساسات الحركة',
-                  subtitle: 'مخططة في مرحلة قادمة.'),
+                  subtitle: 'حساس التسارع شغال أثناء الرحلة لاكتشاف الحفر والمطبات بعد ما تعديها.'),
               const SizedBox(height: 12),
               _tile(
                   icon: Icons.cloud_off_rounded,

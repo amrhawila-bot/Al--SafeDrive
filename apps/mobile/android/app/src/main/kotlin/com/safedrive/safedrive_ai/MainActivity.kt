@@ -10,6 +10,12 @@ import androidx.health.connect.client.PermissionController
 import com.safedrive.ai.HealthConnectManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +41,36 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Accelerometer stream (m/s^2 incl. gravity) for after-the-fact
+        // pothole/bump detection. No permission needed on Android.
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/accelerometer")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                private var listener: SensorEventListener? = null
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    val manager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                    val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                    if (sensor == null) {
+                        events.error("unavailable", "no accelerometer", null)
+                        return
+                    }
+                    listener = object : SensorEventListener {
+                        override fun onSensorChanged(event: SensorEvent) {
+                            events.success(listOf(
+                                event.values[0].toDouble(),
+                                event.values[1].toDouble(),
+                                event.values[2].toDouble(),
+                            ))
+                        }
+                        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+                    }
+                    manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+                }
+                override fun onCancel(arguments: Any?) {
+                    val manager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                    listener?.let { manager.unregisterListener(it) }
+                    listener = null
+                }
+            })
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/trip_service")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -113,6 +149,16 @@ class MainActivity : FlutterFragmentActivity() {
                                 healthManager.readLatest(hours)
                             }
                             result.success(readings)
+                        }
+                    }
+                    "openSamsungHealth" -> {
+                        val intent = packageManager.getLaunchIntentForPackage(
+                            "com.sec.android.app.shealth")
+                        if (intent != null) {
+                            startActivity(intent)
+                            result.success(true)
+                        } else {
+                            result.success(false)
                         }
                     }
                     "openHealthSettings" -> {

@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../data/local_store.dart';
 import '../data/trip_service.dart';
 import '../domain/radar.dart';
+import '../domain/seatbelt_reminder.dart';
 import '../domain/vehicle_profile.dart';
 import '../ui/app_theme.dart';
 import 'driver_monitor.dart';
+import 'pothole_alerts.dart';
 import 'radar_alerts.dart';
 
 const _vehicleNames = {
@@ -49,7 +53,23 @@ class _TripScreenState extends State<TripScreen> {
   bool _busy = false;
   String? _note;
   List<SpeedCamera> _cameras = const [];
+  final _seatbelt = SeatbeltReminder();
+  Timer? _seatbeltTimer;
+  bool _seatbeltAlert = false;
   bool get _running => _tripId != null;
+
+  @override
+  void dispose() {
+    _seatbeltTimer?.cancel();
+    super.dispose();
+  }
+
+  void _checkSeatbelt() {
+    if (_seatbelt.reminderDue(DateTime.now())) {
+      TripService.beep();
+      if (mounted) setState(() => _seatbeltAlert = true);
+    }
+  }
 
   Future<void> _toggle() async {
     setState(() {
@@ -58,6 +78,9 @@ class _TripScreenState extends State<TripScreen> {
     });
     try {
       if (_running) {
+        _seatbeltTimer?.cancel();
+        _seatbelt.tripEnded();
+        _seatbeltAlert = false;
         await TripService.stop();
         await _store.endTrip(_tripId!);
         if (mounted) {
@@ -68,6 +91,10 @@ class _TripScreenState extends State<TripScreen> {
         }
       } else {
         final id = await _store.startTrip(_profile.type.name);
+        _seatbelt.tripStarted(DateTime.now());
+        _checkSeatbelt();
+        _seatbeltTimer = Timer.periodic(
+            const Duration(seconds: 30), (_) => _checkSeatbelt());
         // Foreground service: visible notification + background
         // radar/location alerts as far as Android allows.
         await TripService.start(cameras: _cameras);
@@ -123,7 +150,11 @@ class _TripScreenState extends State<TripScreen> {
             const DriverMonitor(),
           ],
           const SizedBox(height: 18),
-          RadarAlerts(onCamerasChanged: (cameras) => _cameras = cameras),
+          RadarAlerts(
+              autoEnable: _running,
+              onCamerasChanged: (cameras) => _cameras = cameras),
+          const SizedBox(height: 12),
+          PotholeAlerts(tripRunning: _running),
           const SizedBox(height: 12),
           const SdCard(
               child: Row(children: [
@@ -136,6 +167,46 @@ class _TripScreenState extends State<TripScreen> {
               style: TextStyle(height: 1.6),
             )),
           ])),
+          const SizedBox(height: 18),
+          SdCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Row(children: [
+                  SdIconBadge(
+                      icon: Icons.airline_seat_recline_normal_rounded,
+                      color: _seatbelt.confirmed
+                          ? SdColors.teal
+                          : SdColors.amber),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Text('حزام الأمان',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 16)),
+                  ),
+                ]),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _seatbelt.confirmed,
+                  onChanged: (v) => setState(() {
+                    if (v == true) {
+                      _seatbelt.confirm();
+                      _seatbeltAlert = false;
+                    } else {
+                      _seatbelt.unconfirm();
+                    }
+                  }),
+                  title: const Text('لبست حزام الأمان أنا واللي معايا'),
+                  subtitle: const Text(
+                      'مفيش حساس حزام في الموبايل، فده تأكيد منك انت. لو بدأت الرحلة من غير تأكيد هنفكّرك كل دقيقتين.'),
+                ),
+                if (_running && _seatbeltAlert && !_seatbelt.confirmed)
+                  const Text('⚠️ اربط حزام الأمان دلوقتي قبل ما تكمل سواقة!',
+                      style: TextStyle(
+                          color: SdColors.danger,
+                          fontWeight: FontWeight.w900,
+                          height: 1.6)),
+              ])),
           const SizedBox(height: 18),
           Text('نوع المركبة', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 10),

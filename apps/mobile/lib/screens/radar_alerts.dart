@@ -13,7 +13,10 @@ import '../ui/app_theme.dart';
 /// OpenStreetMap nodes cached on device. Coverage may be incomplete.
 class RadarAlerts extends StatefulWidget {
   final ValueChanged<List<SpeedCamera>>? onCamerasChanged;
-  const RadarAlerts({super.key, this.onCamerasChanged});
+  // Trip start auto-enables radar: previously the switch defaulted
+  // off, so starting a trip alone never produced radar alerts.
+  final bool autoEnable;
+  const RadarAlerts({super.key, this.onCamerasChanged, this.autoEnable = false});
   @override
   State<RadarAlerts> createState() => _RadarAlertsState();
 }
@@ -30,9 +33,18 @@ class _RadarAlertsState extends State<RadarAlerts> {
       'تنبيهات الرادار واقفة. فعّلها عشان نحذّرك قبل كاميرات السرعة.';
   DateTime? _lastFetchAt;
   double? _fetchLat, _fetchLon;
+  String? _fetchError;
   int? _alertedCameraId;
   int? _alertedBand;
   DateTime? _lastBeep;
+
+  @override
+  void didUpdateWidget(RadarAlerts old) {
+    super.didUpdateWidget(old);
+    if (widget.autoEnable && !old.autoEnable && !_enabled && !_busy) {
+      _toggle(true);
+    }
+  }
 
   @override
   void dispose() {
@@ -108,9 +120,7 @@ class _RadarAlertsState extends State<RadarAlerts> {
       widget.onCamerasChanged?.call(_cameras);
       await TripService.updateCameras(_cameras);
     }
-    if (result.error != null && mounted) {
-      setState(() => _status = result.error!);
-    }
+    _fetchError = result.error;
   }
 
   Future<void> _onPosition(Position position) async {
@@ -121,9 +131,10 @@ class _RadarAlertsState extends State<RadarAlerts> {
     if (!mounted) return;
     setState(() {
       _nearest = nearest;
-      _status = _cameras.isEmpty
-          ? 'مفيش كاميرات سرعة مسجلة في OpenStreetMap حوالين موقعك دلوقتي — التغطية ممكن تكون ناقصة.'
-          : 'بنراقب ${_cameras.length} كاميرا سرعة حوالينك من OpenStreetMap.';
+      _status = _fetchError ??
+          (_cameras.isEmpty
+              ? 'مفيش كاميرات سرعة مسجلة في OpenStreetMap حوالين موقعك دلوقتي — التغطية ممكن تكون ناقصة.'
+              : 'بنراقب ${_cameras.length} كاميرا سرعة حوالينك من OpenStreetMap.');
     });
     final band = radarAlertBand(nearest?.distanceMeters);
     if (band != null && nearest != null) {

@@ -33,9 +33,9 @@ object VoiceAlert {
 
     private fun doSpeak(context: Context, text: String) {
         val appContext = context.applicationContext
-        val engine = tts
-        if (engine != null && ready) {
-            utter(appContext, engine, text)
+        val existing = tts
+        if (existing != null && ready) {
+            utter(appContext, existing, text)
             return
         }
         val engine = TextToSpeech(appContext) { status ->

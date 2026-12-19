@@ -56,7 +56,16 @@ class _TripScreenState extends State<TripScreen> {
   final _seatbelt = SeatbeltReminder();
   Timer? _seatbeltTimer;
   bool _seatbeltAlert = false;
+  String? _customSound;
   bool get _running => _tripId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    TripService.customSoundName().then((name) {
+      if (mounted) setState(() => _customSound = name);
+    });
+  }
 
   @override
   void dispose() {
@@ -121,7 +130,35 @@ class _TripScreenState extends State<TripScreen> {
   @override
   Widget build(BuildContext context) => SdScaffold(
         title: 'رحلتي',
-        body: ListView(padding: const EdgeInsets.all(20), children: [
+        // Sticky, always-visible trip action: the end-trip button used
+        // to sit at the very bottom of a long scrolling list, so during
+        // a trip the driver could not see how to end it.
+        bottomBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+            child: FilledButton.icon(
+              key: const Key('trip-toggle-button'),
+              onPressed: _busy ? null : _toggle,
+              style: FilledButton.styleFrom(
+                backgroundColor:
+                    _running ? SdColors.danger : SdColors.teal,
+                foregroundColor:
+                    _running ? Colors.white : const Color(0xFF04211D),
+                minimumSize: const Size.fromHeight(60),
+              ),
+              icon: Icon(
+                  _running ? Icons.stop_rounded : Icons.play_arrow_rounded),
+              label: Text(_busy
+                  ? 'جارٍ الحفظ…'
+                  : _running
+                      ? 'إنهاء الرحلة'
+                      : 'بدء الرحلة'),
+            ),
+          ),
+        ),
+        body: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            children: [
           SdEntrance(
               child: SdCard(
                   child: Column(
@@ -208,6 +245,57 @@ class _TripScreenState extends State<TripScreen> {
                           height: 1.6)),
               ])),
           const SizedBox(height: 18),
+          SdCard(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                const Row(children: [
+                  SdIconBadge(
+                      icon: Icons.volume_up_rounded, color: SdColors.amber),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Text('نغمة التنبيه',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 16)),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                  _customSound == null
+                      ? 'النغمة الافتراضية: نغمة واحدة عالية وواضحة لكل التنبيهات.'
+                      : 'النغمة المخصصة: $_customSound (لكل التنبيهات)',
+                  style: const TextStyle(height: 1.6),
+                ),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  FilledButton.tonalIcon(
+                    onPressed: () async {
+                      final name = await TripService.pickCustomSound();
+                      if (name != null && mounted) {
+                        setState(() => _customSound = name);
+                        await TripService.testSound();
+                      }
+                    },
+                    icon: const Icon(Icons.library_music_rounded),
+                    label: const Text('اختيار من ملفات الموبايل'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => TripService.testSound(),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('تجربة النغمة'),
+                  ),
+                  if (_customSound != null)
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await TripService.resetSound();
+                        if (mounted) setState(() => _customSound = null);
+                      },
+                      icon: const Icon(Icons.restart_alt_rounded),
+                      label: const Text('رجوع للافتراضية'),
+                    ),
+                ]),
+              ])),
+          const SizedBox(height: 18),
           Text('نوع المركبة', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 10, children: [
@@ -263,17 +351,6 @@ class _TripScreenState extends State<TripScreen> {
                             backgroundColor: SdColors.surface2),
                     ]),
                   ]))),
-          const SizedBox(height: 22),
-          FilledButton.icon(
-            onPressed: _busy ? null : _toggle,
-            icon:
-                Icon(_running ? Icons.stop_rounded : Icons.play_arrow_rounded),
-            label: Text(_busy
-                ? 'جارٍ الحفظ…'
-                : _running
-                    ? 'إنهاء الرحلة'
-                    : 'بدء الرحلة'),
-          ),
           if (_note != null) ...[
             const SizedBox(height: 14),
             SdCard(

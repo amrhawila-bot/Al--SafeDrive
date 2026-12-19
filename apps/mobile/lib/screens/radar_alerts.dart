@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../data/location_gate.dart';
 import '../data/radar_service.dart';
 import '../data/trip_service.dart';
 import '../domain/radar.dart';
@@ -36,6 +37,7 @@ class _RadarAlertsState extends State<RadarAlerts> {
   String? _fetchError;
   int? _alertedCameraId;
   int? _alertedBand;
+  LocationGateState? _gateState;
   DateTime? _lastBeep;
 
   @override
@@ -58,25 +60,27 @@ class _RadarAlertsState extends State<RadarAlerts> {
       _sub = null;
       setState(() {
         _enabled = false;
+        _gateState = null;
         _status = 'تنبيهات الرادار واقفة.';
       });
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _gateState = null;
+      _status = 'بنجهّز الموقع وبيانات الرادار…';
+    });
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        setState(
-            () => _status = 'خدمة الموقع مقفولة على الجهاز — فعّل GPS الأول.');
-        return;
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        setState(() => _status =
-            'إذن الموقع مرفوض، فتنبيهات الرادار مش هتشتغل. فعّله من إعدادات الجهاز.');
+      // Shared gate: radar + pothole alerts start together and must
+      // not request the Android location permission simultaneously.
+      final gate = await LocationGate.ensure();
+      if (!gate.ready) {
+        if (mounted) {
+          setState(() {
+            _gateState = gate.state;
+            _status = gate.message;
+          });
+        }
         return;
       }
       final cached = await _service.loadCached();
@@ -84,18 +88,52 @@ class _RadarAlertsState extends State<RadarAlerts> {
         _cameras = cached.cameras;
         widget.onCamerasChanged?.call(_cameras);
       }
-      final position = await Geolocator.getCurrentPosition(
-          locationSettings:
-              const LocationSettings(accuracy: LocationAccuracy.high));
-      await _refresh(position, force: true);
+      // Start listening first: a slow first GPS fix (indoors, cold
+      // start) must not look like "location failed". Use the last
+      // known position immediately when available, then stream.
       _sub = Geolocator.getPositionStream(
+        // ~2s / 15m updates: enough for 1.5km radar bands without
+        // running GPS at full rate (battery/heat).
         locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high, distanceFilter: 25),
-      ).listen(_onPosition);
-      if (mounted) setState(() => _enabled = true);
-    } catch (_) {
+            accuracy: LocationAccuracy.high, distanceFilter: 15),
+      ).listen(_onPosition, onError: (Object e) {
+        if (mounted) {
+          setState(() => _status =
+              'الموقع وقف أثناء التتبع (${e.runtimeType}). اتأكد إن GPS شغال ودوس إعادة المحاولة.');
+        }
+      });
       if (mounted) {
-        setState(() => _status = 'تعذر تشغيل الموقع دلوقتي. جرّب تاني.');
+        setState(() {
+          _enabled = true;
+          _status = 'إذن الموقع تمام — مستنيين أول إشارة GPS… لو انت جوه مبنى ممكن تاخد وقت، قرّب من شباك أو اخرج بره.';
+        });
+      }
+      Position? position;
+      try {
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 20)),
+        );
+      } catch (_) {
+        position = await Geolocator.getLastKnownPosition();
+        if (position == null && mounted) {
+          setState(() => _status =
+              'لسه مفيش إشارة GPS. الإذن شغال والتتبع بدأ، وأول ما الموقع يوصل هنحدّث الرادار تلقائيًا.');
+        }
+      }
+      if (position != null) {
+        _position = position;
+        await _refresh(position, force: true);
+        await _onPosition(position);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _gateState = LocationGateState.error;
+          _status =
+              'تعذر تشغيل الموقع (${e.runtimeType}). دوس إعادة المحاولة، ولو استمر افتح إعدادات التطبيق وفعّل الموقع الدقيق.';
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -137,14 +175,19 @@ class _RadarAlertsState extends State<RadarAlerts> {
               : 'بنراقب ${_cameras.length} كاميرا سرعة حوالينك من OpenStreetMap.');
     });
     final band = radarAlertBand(nearest?.distanceMeters);
-    if (band != null && nearest != null) {
+    // Audible alerts only while actually driving with a decent fix:
+    // parked near a camera, or GPS jitter with poor accuracy, used
+    // to beep for no reason. The visual status still updates.
+    final speedKmh = (position.speed * 3.6).clamp(0, 300);
+    final audible = speedKmh >= 15 && position.accuracy <= 60;
+    if (band != null && nearest != null && audible) {
       final now = DateTime.now();
       final newBand = _alertedCameraId != nearest.camera.id ||
           _alertedBand == null ||
           band < _alertedBand!;
       if (newBand ||
           _lastBeep == null ||
-          now.difference(_lastBeep!) > const Duration(seconds: 45)) {
+          now.difference(_lastBeep!) > const Duration(minutes: 3)) {
         _alertedCameraId = nearest.camera.id;
         _alertedBand = band;
         _lastBeep = now;
@@ -195,6 +238,29 @@ class _RadarAlertsState extends State<RadarAlerts> {
                 height: 1.6,
                 fontWeight: danger ? FontWeight.w900 : FontWeight.w500,
                 color: danger ? SdColors.danger : SdColors.text)),
+        if (!_enabled && !_busy && _gateState != null) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.tonalIcon(
+              onPressed: () => _toggle(true),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('إعادة المحاولة'),
+            ),
+            if (_gateState == LocationGateState.serviceDisabled)
+              OutlinedButton.icon(
+                onPressed: () => Geolocator.openLocationSettings(),
+                icon: const Icon(Icons.gps_fixed_rounded),
+                label: const Text('فتح إعدادات GPS'),
+              ),
+            if (_gateState == LocationGateState.deniedForever ||
+                _gateState == LocationGateState.error)
+              OutlinedButton.icon(
+                onPressed: () => Geolocator.openAppSettings(),
+                icon: const Icon(Icons.settings_rounded),
+                label: const Text('إعدادات التطبيق'),
+              ),
+          ]),
+        ],
         const SizedBox(height: 6),
         const Text(
           'البيانات من OpenStreetMap © المساهمين (ODbL) وبتتحفظ على جهازك للعمل دون اتصال. '

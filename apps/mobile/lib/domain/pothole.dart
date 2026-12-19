@@ -121,9 +121,9 @@ class BumpDetector {
   int eventCount = 0;
 
   BumpDetector({
-    this.threshold = 6.0,
-    this.minSpeedKmh = 10,
-    this.cooldown = const Duration(seconds: 10),
+    this.threshold = 8.0,
+    this.minSpeedKmh = 20,
+    this.cooldown = const Duration(seconds: 30),
   });
 
   /// Returns true exactly once per detected bump.
@@ -144,7 +144,9 @@ class BumpDetector {
     // but a sudden jolt stands out.
     _baseline = baseline + (magnitude - baseline) * 0.02;
     if ((magnitude - baseline).abs() < threshold) return false;
-    if (speedKmh != null && speedKmh < minSpeedKmh) return false;
+    // Unknown speed = no audible bump alert (handling the phone
+    // while parked used to trigger false pothole warnings).
+    if (speedKmh == null || speedKmh < minSpeedKmh) return false;
     final last = _lastEventAt;
     if (last != null && now.difference(last) < cooldown) return false;
     _lastEventAt = now;

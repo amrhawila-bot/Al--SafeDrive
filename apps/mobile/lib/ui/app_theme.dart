@@ -130,11 +130,14 @@ class SdBackground extends StatelessWidget {
 class SdScaffold extends StatelessWidget {
   final String title;
   final Widget body;
-  const SdScaffold({super.key, required this.title, required this.body});
+  final Widget? bottomBar;
+  const SdScaffold(
+      {super.key, required this.title, required this.body, this.bottomBar});
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(title)),
         body: SdBackground(child: SafeArea(child: body)),
+        bottomNavigationBar: bottomBar,
       );
 }
 

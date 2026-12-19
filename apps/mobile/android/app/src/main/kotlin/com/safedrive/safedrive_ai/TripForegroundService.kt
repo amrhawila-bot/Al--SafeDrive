@@ -14,8 +14,6 @@ import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
@@ -157,7 +155,7 @@ class TripForegroundService : Service(), LocationListener {
             val now = System.currentTimeMillis()
             val newBand = alertedId != camera.id || alertedBand == null ||
                 band < (alertedBand ?: Int.MAX_VALUE)
-            if (newBand || now - lastAlertAt > 45_000) {
+            if (newBand || now - lastAlertAt > 180_000) {
                 alertedId = camera.id
                 alertedBand = band
                 lastAlertAt = now
@@ -175,8 +173,7 @@ class TripForegroundService : Service(), LocationListener {
 
     private fun alert() {
         try {
-            ToneGenerator(AudioManager.STREAM_ALARM, 100)
-                .startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 700)
+            AlertTone.playAlert(this)
         } catch (_: Exception) {
         }
         try {

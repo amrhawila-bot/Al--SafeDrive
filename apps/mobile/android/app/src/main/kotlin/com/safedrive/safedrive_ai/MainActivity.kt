@@ -4,9 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.media.AudioManager
-import android.media.ToneGenerator
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.health.connect.client.PermissionController
+import android.provider.OpenableColumns
+import java.io.File
 import com.safedrive.ai.HealthConnectManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -25,6 +26,45 @@ import kotlinx.coroutines.withContext
 class MainActivity : FlutterFragmentActivity() {
     private val healthManager by lazy { HealthConnectManager(applicationContext) }
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingPickResult: MethodChannel.Result? = null
+
+    // Pick a custom alert sound from the phone's files. The file is
+    // copied into app-private storage so it survives restarts and
+    // the original being moved/deleted.
+    private val soundPicker =
+        registerForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            val result = pendingPickResult
+            pendingPickResult = null
+            if (uri == null) { result?.success(null); return@registerForActivityResult }
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    var name = "نغمة مخصصة"
+                    contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0 && c.moveToFirst()) {
+                            name = c.getString(idx) ?: name
+                        }
+                    }
+                    val ext = name.substringAfterLast('.', "mp3")
+                        .lowercase().filter { it.isLetterOrDigit() }
+                        .ifEmpty { "mp3" }
+                    val dest = File(filesDir, "custom_alert_sound.$ext")
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        dest.outputStream().use { input.copyTo(it) }
+                    } ?: throw IllegalStateException("no stream")
+                    getSharedPreferences(AlertTone.PREFS, Context.MODE_PRIVATE)
+                        .edit()
+                        .putString(AlertTone.KEY_CUSTOM_PATH, dest.absolutePath)
+                        .putString(AlertTone.KEY_CUSTOM_NAME, name)
+                        .apply()
+                    withContext(Dispatchers.Main) { result?.success(name) }
+                } catch (_: Exception) {
+                    withContext(Dispatchers.Main) { result?.success(null) }
+                }
+            }
+        }
 
     private val permissionLauncher =
         registerForActivityResult(
@@ -95,14 +135,35 @@ class MainActivity : FlutterFragmentActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/alert")
             .setMethodCallHandler { call, result ->
-                if (call.method == "beep") {
-                    try {
-                        ToneGenerator(AudioManager.STREAM_ALARM, 100)
-                            .startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 900)
-                    } catch (_: Exception) { }
-                    result.success(true)
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    // One consistent alert sound everywhere: the
+                    // user's custom file if chosen, else the single
+                    // default loud tone.
+                    "beep", "testSound" -> {
+                        AlertTone.playAlert(this)
+                        result.success(true)
+                    }
+                    "pickSound" -> {
+                        pendingPickResult = result
+                        soundPicker.launch(arrayOf("audio/*"))
+                    }
+                    "resetSound" -> {
+                        AlertTone.customSoundFile(this)?.delete()
+                        getSharedPreferences(
+                            AlertTone.PREFS, Context.MODE_PRIVATE)
+                            .edit().clear().apply()
+                        result.success(true)
+                    }
+                    "soundState" -> {
+                        val prefs = getSharedPreferences(
+                            AlertTone.PREFS, Context.MODE_PRIVATE)
+                        val custom = AlertTone.customSoundFile(this)
+                        result.success(
+                            if (custom == null) null
+                            else prefs.getString(
+                                AlertTone.KEY_CUSTOM_NAME, "نغمة مخصصة"))
+                    }
+                    else -> result.notImplemented()
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "safedrive/dial")

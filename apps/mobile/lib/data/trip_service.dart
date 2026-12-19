@@ -50,8 +50,8 @@ class TripService {
     } catch (_) {}
   }
 
-  /// Loud native beep on the alarm stream (Android); falls back to
-  /// the platform alert sound elsewhere.
+  /// THE one alert sound: user's custom file if chosen, else the
+  /// single default loud tone on the alarm stream (Android).
   static Future<void> beep() async {
     if (_android) {
       try {
@@ -60,5 +60,41 @@ class TripService {
       } catch (_) {}
     }
     await SystemSound.play(SystemSoundType.alert);
+  }
+/// Custom alert sound (Android): pick from phone files, persisted
+  /// in app storage; preview/test; reset to the default tone.
+  static Future<String?> pickCustomSound() async {
+    if (!_android) return null;
+    try {
+      return await _alertChannel.invokeMethod<String>('pickSound');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> customSoundName() async {
+    if (!_android) return null;
+    try {
+      return await _alertChannel.invokeMethod<String>('soundState');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> testSound() async {
+    if (_android) {
+      try {
+        await _alertChannel.invokeMethod('testSound');
+        return;
+      } catch (_) {}
+    }
+    await SystemSound.play(SystemSoundType.alert);
+  }
+
+  static Future<void> resetSound() async {
+    if (!_android) return;
+    try {
+      await _alertChannel.invokeMethod('resetSound');
+    } catch (_) {}
   }
 }

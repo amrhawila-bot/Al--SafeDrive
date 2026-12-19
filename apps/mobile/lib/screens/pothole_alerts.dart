@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../data/location_gate.dart';
 import '../data/radar_service.dart';
 import '../data/trip_service.dart';
 import '../domain/pothole.dart';
@@ -103,15 +104,12 @@ class _PotholeAlertsState extends State<PotholeAlerts> {
       );
     }
     try {
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
+      // Shared gate with radar alerts (both start with the trip).
+      final gate = await LocationGate.ensure();
+      if (!gate.ready) {
         if (mounted) {
           setState(() => _status =
-              'إذن الموقع مرفوض، فتنبيهات الحفر اللي قدامك مش هتشتغل (اكتشاف الاهتزاز لسه شغال).');
+              '${gate.message} تنبيهات الحفر اللي قدامك واقفة لحد ما الموقع يشتغل (اكتشاف الاهتزاز لسه شغال).');
         }
         return;
       }
@@ -120,10 +118,20 @@ class _PotholeAlertsState extends State<PotholeAlerts> {
       _posSub = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
             accuracy: LocationAccuracy.high, distanceFilter: 25),
-      ).listen(_onPosition);
-    } catch (_) {
+      ).listen(_onPosition, onError: (Object e) {
+        if (mounted) {
+          setState(() => _status =
+              'الموقع وقف أثناء تتبع الحفر (${e.runtimeType}). اتأكد إن GPS شغال.');
+        }
+      });
       if (mounted) {
-        setState(() => _status = 'تعذر تشغيل الموقع لتنبيهات الحفر.');
+        setState(() => _status =
+            'الموقع شغال — مستنيين أول إشارة GPS لتنبيهات الحفر…');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _status =
+            'تعذر تشغيل الموقع لتنبيهات الحفر (${e.runtimeType}).');
       }
     }
   }

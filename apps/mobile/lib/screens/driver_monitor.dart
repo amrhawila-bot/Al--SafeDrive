@@ -27,7 +27,9 @@ class _DriverMonitorState extends State<DriverMonitor> {
   bool _busy = false;
   String _status = 'بنجهّز كاميرا المراقبة…';
   MonitorAlert _alert = MonitorAlert.none;
-  DateTime? _lastBeep;
+  final Map<MonitorAlert, DateTime> _lastWarnAt = {};
+  DateTime? _lastFrameAt;
+  DateTime? _lastUiAt;
   String _diag = 'لسه ما وصلتش إطارات من الكاميرا';
   int _frames = 0;
   bool _faceFound = false;
@@ -165,6 +167,16 @@ class _DriverMonitorState extends State<DriverMonitor> {
 
   Future<void> _onFrame(CameraImage image) async {
     if (_busy || _detector == null) return;
+    // Performance: process at most ~8 frames/sec. Converting and
+    // running ML Kit on every camera frame heated the phone and
+    // starved the UI; 8 fps is plenty for a 1.2s closure alert.
+    final nowFrame = DateTime.now();
+    if (_lastFrameAt != null &&
+        nowFrame.difference(_lastFrameAt!) <
+            const Duration(milliseconds: 125)) {
+      return;
+    }
+    _lastFrameAt = nowFrame;
     final input = _input(image);
     if (input == null) {
       _frames++;
@@ -183,10 +195,15 @@ class _DriverMonitorState extends State<DriverMonitor> {
         final f = faces.first;
         final l = f.leftEyeOpenProbability;
         final r = f.rightEyeOpenProbability;
-        final eyes = [l, r].whereType<double>().toList();
-        final probability =
-            eyes.isEmpty ? null : eyes.reduce((a, b) => a < b ? a : b);
-        double? contourRatio;
+        // Both eyes must be measured; one missing/noisy eye means
+        // unknown state, not "closed".
+        final eyes = (l != null && r != null) ? [l, r] : <double>[];
+        // Average both eyes: taking the minimum let one noisy eye
+        // (glasses glare, shadow) fake a closed-eye alert.
+        final probability = eyes.isEmpty
+            ? null
+            : eyes.reduce((a, b) => a + b) / eyes.length;
+        final contourRatios = <double>[];
         for (final type in [
           FaceContourType.leftEye,
           FaceContourType.rightEye,
@@ -203,15 +220,22 @@ class _DriverMonitorState extends State<DriverMonitor> {
           }
           final width = maxX - minX;
           if (width <= 0) continue;
-          final ratio = (maxY - minY) / width;
-          if (contourRatio == null || ratio < contourRatio) {
-            contourRatio = ratio;
-          }
+          contourRatios.add((maxY - minY) / width);
         }
         eyeOpen = eyeOpenEstimate(
-            probability: probability, contourRatio: contourRatio);
+            probability: probability,
+            contourRatio: contourRatios.isEmpty
+                ? null
+                : contourRatios.reduce((a, b) => a + b) /
+                    contourRatios.length);
         headX = f.headEulerAngleX;
         headY = f.headEulerAngleY;
+        // Eye probability is unreliable at extreme head angles:
+        // treat as unknown there instead of false-alerting.
+        if ((headX != null && headX.abs() > 35) ||
+            (headY != null && headY.abs() > 40)) {
+          eyeOpen = null;
+        }
       }
       final alert = _monitor.add(
         now: DateTime.now(),
@@ -222,17 +246,26 @@ class _DriverMonitorState extends State<DriverMonitor> {
       );
       if (!mounted) return;
       _frames++;
-      final diag = faces.isEmpty
+      final diag = _monitor.isCalibrating && faces.isNotEmpty
+          ? 'تشخيص: بنعاير عينيك المفتوحة… خليك باصص قدامك ثواني'
+          : faces.isEmpty
           ? 'تشخيص: الكاميرا شغالة ($_frames إطار) لكن مفيش وجه مكتشف — قرّب وجهك وخلّي الإضاءة قدامك'
           : 'تشخيص: وجه مكتشف ✓ · احتمال العين مفتوحة: ${eyeOpen == null ? 'غير متاح من الكاميرا' : '${(eyeOpen * 100).round()}%'} · إطارات: $_frames';
-      setState(() {
-        _alert = alert;
-        _diag = diag;
-        _faceFound = faces.isNotEmpty;
-        _eyeOpen = eyeOpen;
-        _headX = headX;
-        _headY = headY;
-      });
+      final nowUi = DateTime.now();
+      final uiDue = _lastUiAt == null ||
+          nowUi.difference(_lastUiAt!) >=
+              const Duration(milliseconds: 500);
+      if (alert != _alert || uiDue) {
+        _lastUiAt = nowUi;
+        setState(() {
+          _alert = alert;
+          _diag = diag;
+          _faceFound = faces.isNotEmpty;
+          _eyeOpen = eyeOpen;
+          _headX = headX;
+          _headY = headY;
+        });
+      }
       if (alert != MonitorAlert.none) _warn();
     } catch (e) {
       if (mounted) setState(() => _diag = 'تشخيص: خطأ معالجة إطار: $e');
@@ -242,12 +275,22 @@ class _DriverMonitorState extends State<DriverMonitor> {
   }
 
   void _warn() {
+    // One consistent tone for every alert; only the repeat rate
+    // differs. Eyes-closed/head-down repeat while they persist;
+    // no-face/head-turned are mostly setup issues, so they must
+    // not nag every couple of seconds.
+    final cooldown = switch (_alert) {
+      MonitorAlert.eyesClosed ||
+      MonitorAlert.headDown =>
+        const Duration(seconds: 4),
+      MonitorAlert.headTurned => const Duration(seconds: 20),
+      MonitorAlert.noFace => const Duration(seconds: 30),
+      MonitorAlert.none => Duration.zero,
+    };
     final now = DateTime.now();
-    if (_lastBeep != null &&
-        now.difference(_lastBeep!) < const Duration(seconds: 2)) {
-      return;
-    }
-    _lastBeep = now;
+    final last = _lastWarnAt[_alert];
+    if (last != null && now.difference(last) < cooldown) return;
+    _lastWarnAt[_alert] = now;
     TripService.beep();
     HapticFeedback.vibrate();
   }
@@ -309,9 +352,9 @@ class _DriverMonitorState extends State<DriverMonitor> {
 
   Widget _indicators() {
     final eye = _eyeOpen;
-    final closed = eye != null && eye < _monitor.closedThreshold;
-    final headBad = (_headX != null && _headX! < -22) ||
-        (_headY != null && _headY!.abs() > 38);
+    final closed = eye != null && eye < _monitor.effectiveClosedThreshold;
+    final headBad = (_headX != null && _headX! < -28) ||
+        (_headY != null && _headY!.abs() > 50);
     return Column(children: [
       Row(children: [
         _indicator('الوجه', _faceFound ? 'مكتشف ✓' : 'مش ظاهر',

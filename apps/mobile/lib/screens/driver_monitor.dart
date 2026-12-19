@@ -7,6 +7,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../data/trip_service.dart';
 import '../domain/drowsiness_monitor.dart';
+import '../domain/yuv420_to_nv21.dart';
 import '../ui/app_theme.dart';
 
 /// Live driver monitoring: front camera + on-device ML Kit face
@@ -61,8 +62,12 @@ class _DriverMonitorState extends State<DriverMonitor> {
           orElse: () => cameras.first);
       _cam = CameraController(_desc!, ResolutionPreset.medium,
           enableAudio: false,
+          // Android cameras (Samsung included) commonly deliver
+          // YUV_420_888 (raw 35, 3 planes) even when NV21 is
+          // requested; ask for yuv420 explicitly and convert to
+          // NV21 for ML Kit in _input().
           imageFormatGroup: Platform.isAndroid
-              ? ImageFormatGroup.nv21
+              ? ImageFormatGroup.yuv420
               : ImageFormatGroup.bgra8888);
       await _cam!.initialize();
       _detector = FaceDetector(
@@ -86,11 +91,50 @@ class _DriverMonitorState extends State<DriverMonitor> {
   InputImage? _input(CameraImage image) {
     final cam = _cam, desc = _desc;
     if (cam == null || desc == null) return null;
-    final format = InputImageFormatValue.fromRawValue(image.format.raw);
-    if (format == null) return null;
-    if (Platform.isAndroid && format != InputImageFormat.nv21) return null;
-    if (Platform.isIOS && format != InputImageFormat.bgra8888) return null;
-    if (image.planes.length != 1) return null;
+    // Resolve frame bytes into a format ML Kit accepts.
+    // Android: NV21 single plane passes through; YUV_420_888
+    // (raw 35, 3 planes Y/U/V) is converted to NV21 honouring
+    // row/pixel strides. iOS: BGRA8888 single plane.
+    final Uint8List bytes;
+    final InputImageFormat format;
+    final int bytesPerRow;
+    if (Platform.isAndroid &&
+        image.format.group == ImageFormatGroup.yuv420 &&
+        image.planes.length == 3) {
+      final y = image.planes[0], u = image.planes[1], v = image.planes[2];
+      try {
+        bytes = yuv420ToNv21(
+          width: image.width,
+          height: image.height,
+          yPlane: y.bytes,
+          uPlane: u.bytes,
+          vPlane: v.bytes,
+          yRowStride: y.bytesPerRow,
+          uRowStride: u.bytesPerRow,
+          vRowStride: v.bytesPerRow,
+          yPixelStride: y.bytesPerPixel ?? 1,
+          uPixelStride: u.bytesPerPixel ?? 1,
+          vPixelStride: v.bytesPerPixel ?? 1,
+        );
+      } on ArgumentError {
+        return null;
+      }
+      format = InputImageFormat.nv21;
+      bytesPerRow = image.width;
+    } else {
+      final rawFormat = InputImageFormatValue.fromRawValue(image.format.raw);
+      if (rawFormat == null) return null;
+      if (Platform.isAndroid && rawFormat != InputImageFormat.nv21) {
+        return null;
+      }
+      if (Platform.isIOS && rawFormat != InputImageFormat.bgra8888) {
+        return null;
+      }
+      if (image.planes.length != 1) return null;
+      bytes = image.planes.first.bytes;
+      format = rawFormat;
+      bytesPerRow = image.planes.first.bytesPerRow;
+    }
     InputImageRotation? rotation;
     if (Platform.isIOS) {
       rotation = InputImageRotationValue.fromRawValue(desc.sensorOrientation);
@@ -109,12 +153,12 @@ class _DriverMonitorState extends State<DriverMonitor> {
     }
     if (rotation == null) return null;
     return InputImage.fromBytes(
-      bytes: image.planes.first.bytes,
+      bytes: bytes,
       metadata: InputImageMetadata(
         size: Size(image.width.toDouble(), image.height.toDouble()),
         rotation: rotation,
         format: format,
-        bytesPerRow: image.planes.first.bytesPerRow,
+        bytesPerRow: bytesPerRow,
       ),
     );
   }

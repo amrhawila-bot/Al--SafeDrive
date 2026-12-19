@@ -38,25 +38,27 @@ object VoiceAlert {
             utter(appContext, engine, text)
             return
         }
-        var created: TextToSpeech? = null
-        created = TextToSpeech(appContext) { status ->
+        val engine = TextToSpeech(appContext) { status ->
+            val created = tts
             if (status == TextToSpeech.SUCCESS && created != null) {
-                val arabicEgypt = Locale("ar", "EG")
+                val arabicEgypt = Locale.Builder()
+                    .setLanguage("ar").setRegion("EG").build()
                 val result = created.setLanguage(arabicEgypt)
                 if (result == TextToSpeech.LANG_MISSING_DATA ||
                     result == TextToSpeech.LANG_NOT_SUPPORTED
                 ) {
-                    created.setLanguage(Locale("ar"))
+                    created.setLanguage(
+                        Locale.Builder().setLanguage("ar").build())
                 }
                 created.setSpeechRate(1.0f)
                 created.setPitch(1.0f)
-                tts = created
                 ready = true
                 utter(appContext, created, text)
             } else {
                 speaking = false
             }
         }
+        tts = engine
     }
 
     private fun utter(context: Context, engine: TextToSpeech, text: String) {
